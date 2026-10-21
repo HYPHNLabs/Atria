@@ -43,14 +43,12 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
   const { sitemaps, urls } = await discoverSitemaps(finalOrigin, robots.sitemaps);
   log(`Sitemaps: ${sitemaps.length} files, ${urls.length} URLs`);
 
-  const inventory: InventoryUrl[] = urls.map((u) => ({
-    url: u.loc,
-    path: pathOf(u.loc),
-    type: typeFromSitemap(u.sitemap),
-    lastmod: u.lastmod,
-    images: u.images,
-    source: u.sitemap,
-  }));
+  const inventory: InventoryUrl[] = urls.map((u) => {
+    const path = pathOf(u.loc);
+    const type = typeFromSitemap(u.sitemap);
+    // A custom type's sitemap often lists its archive (/podcast/) too.
+    return { url: u.loc, path, type: type !== 'page' && path === `/${type}/` ? 'archive' : type, lastmod: u.lastmod, images: u.images, source: u.sitemap };
+  });
   // Homepage is sometimes missing from sitemaps but always exists.
   if (!inventory.some((i) => i.path === '/')) inventory.unshift({ url: finalOrigin + '/', path: '/', type: 'page', lastmod: null, images: [], source: 'extra' });
 
