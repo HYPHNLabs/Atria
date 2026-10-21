@@ -146,6 +146,6 @@ test('audit: readiness follows what was found', () => {
   assert.equal(items.find((i) => i.id === 'cloudflare')!.status, 'needed');
   assert.equal(items.find((i) => i.id === 'popup-rules')!.status, 'decide');
   const steps = plan(features, items, 'classic theme', 'M1');
-  assert.ok(steps.find((s) => s.skill === 'atria-features')!.applies);
+  assert.ok(steps.find((s) => s.skill === '/atria:features')!.applies);
   assert.deepEqual(steps.map((s) => s.n), steps.map((_, i) => i + 1));
 });
