@@ -1,0 +1,8 @@
+{
+  "name": "atria-marketplace",
+  "description": "Atria: WordPress to Astro migration skills",
+  "owner": { "name": "HYPHN Labs" },
+  "plugins": [
+    { "name": "atria", "source": "./plugins/atria", "description": "Migration audit, readiness checklist and step-by-step WordPress to Astro migration skills" }
+  ]
+}

@@ -1,0 +1,55 @@
+---
+name: audit
+description: Audit a WordPress site for migration to Astro on Cloudflare. Reports what is on the site, what is missing or at risk, what the migration will take, and a readiness checklist, then asks whether to stop or continue. Read-only.
+argument-hint: "<site-url>"
+disable-model-invocation: true
+allowed-tools: Bash(atria audit *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria audit *), Read, AskUserQuestion
+---
+
+# Atria: migration audit
+
+You are running the first step of an Atria migration. The audit is **read-only**: it reads a small sample of pages (5–15) from the public site and changes nothing.
+
+## 1. Get the site
+
+The site is `$ARGUMENTS`. If it is empty, ask the user for their WordPress site's address and stop until they answer. Accept bare domains (`example.com`) and subfolder installs (`example.com/blog`).
+
+Only audit a site the user owns or manages, or has permission to audit. If they say it belongs to someone else without permission, stop.
+
+## 2. Run the audit
+
+Run:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/bin/atria" audit "$ARGUMENTS"
+```
+
+It prints progress, then where the report was written: `.atria/<host>/reports/audit.md` (plus `.html` and `.json`) in the current folder. Then read `.atria/<host>/reports/audit.json`.
+
+If the command fails because Node is missing or older than 22, tell the user to install Node 22+ and stop.
+
+## 3. Report back in chat
+
+Write a short summary. Don't paste the whole report. Use the data in `audit.json` and nothing else; never invent numbers.
+
+1. **One line on fit:** `milestone` (M1 = ready now; M2 = content site, pages now and CMS later; M3 = store, waitlisted; refer = not a migration), `complexity.level` and `estimate` hours.
+2. **What is there:**
+   - WordPress version, theme, `extractPlaybook` (the builder used)
+   - content counts
+   - the important `features`: forms, popups, newsletter, search, store/membership, multilingual
+   - for each feature, what it becomes on Astro
+3. **At risk:** any `findings` with severity `block` or `high`, and the top SEO issues.
+4. **Readiness:** count of `ready`, `needed` and `decide` items, then list the `needed` and `decide` items by label.
+5. Where the full report is (`audit.html` opens in a browser).
+
+If `milestone` is `refer`, explain why, using the blocking finding. Don't offer to continue, except with a human-assisted review.
+
+## 4. Ask what to do next
+
+Use AskUserQuestion with these options:
+
+- **Stop here:** keep the report. Nothing has changed on the site.
+- **Continue to readiness:** go through the checklist (`/atria:readiness <site>`).
+- **Explain an item:** go into one part of the report in more detail.
+
+Do not start any migration step yourself. Each later step is a separate skill the user chooses to run.
