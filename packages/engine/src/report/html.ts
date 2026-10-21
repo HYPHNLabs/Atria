@@ -10,10 +10,10 @@ export function shell(title: string, body: string): string {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <style>
-:root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--card:#fff;--line:#e7e5e4;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#2563eb}
-@media (prefers-color-scheme:dark){:root{--bg:#0c0a09;--fg:#f5f5f4;--muted:#a8a29e;--card:#1c1917;--line:#292524;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#60a5fa}}
+:root{--bg:#fafafa;--fg:#0a0a0a;--muted:#6b6b6b;--card:#fff;--line:#e6e6e6;--ok:#15803d;--warn:#a16207;--bad:#b91c1c;--accent:#0a0a0a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}h2{font-size:18px;margin:32px 0 12px}
+main{max-width:1080px;margin:0 auto;padding:40px 16px 64px}h1{font-size:34px;margin:0 0 6px;letter-spacing:-.03em;font-weight:600}h2{font-size:20px;margin:40px 0 12px;letter-spacing:-.01em;font-weight:600}
+a{color:var(--fg)}table{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:block;overflow-x:auto}sub{color:var(--muted)}
 .muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.big{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
@@ -78,3 +78,6 @@ export function auditHtml(a: Audit): string {
 ${total > 500 ? `<p class="muted">Showing 500 of ${total}.</p>` : ''}`;
   return shell(`Migration audit — ${new URL(a.origin).host}`, body);
 }
+
+import { marked } from 'marked';
+export const markdownHtml = (title: string, md: string) => shell(title, marked.parse(md, { async: false }) as string);

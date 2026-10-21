@@ -114,3 +114,38 @@ test('verify: helpers and allowlist', () => {
   assert.equal(approvedBy(d, [{ id: 'r', path: '/blog/*', kind: 'title', new: 'B', reason: 'rewritten' }])?.id, 'r');
   assert.equal(approvedBy(d, [{ id: 'r', path: '/blog/*', kind: 'title', new: 'C', reason: 'rewritten' }]), undefined);
 });
+
+import { markupOnly, detectFeatures } from '../src/audit/features.ts';
+import { typeFromUrl, isMediaSitemap } from '../src/sitemap.ts';
+import { readiness, plan } from '../src/audit/readiness.ts';
+import type { HostInfo } from '../src/audit/host.ts';
+
+test('audit: features match markup, not prose', () => {
+  const prose = '<article><p>We compared WooCommerce, bbPress and Elementor for clients.</p></article>';
+  assert.deepEqual(detectFeatures([{ path: '/', html: prose }], [], []).map((f) => f.id), []);
+  const store = '<div class="woocommerce"><a class="add_to_cart">Buy</a></div><form class="wpcf7-form"></form>';
+  const ids = detectFeatures([{ path: '/', html: store }], [], []).map((f) => f.id);
+  assert.ok(ids.includes('woocommerce') && ids.includes('cf7'));
+  assert.ok(markupOnly('<script>gtag("G-ABC1234567")</script><p>hello</p>').includes('G-ABC1234567'));
+});
+
+test('audit: type from URL for generic sitemaps; media sitemaps skipped', () => {
+  assert.equal(typeFromUrl('/2024/05/hello-world/'), 'post');
+  assert.equal(typeFromUrl('/news/2024/05/hello/'), 'post');
+  assert.equal(typeFromUrl('/about/'), 'page');
+  assert.ok(isMediaSitemap('news/image-sitemap-1.xml'));
+  assert.equal(typeFromSitemap('sitemap-1.xml'), 'generic');
+});
+
+test('audit: readiness follows what was found', () => {
+  const host = { onCloudflare: false, dnsProvider: 'GoDaddy', nameservers: ['ns1.domaincontrol.com'] } as HostInfo;
+  const features = detectFeatures([{ path: '/contact/', html: '<form class="wpcf7-form"></form><div class="pum-overlay"></div>' }], [], []);
+  const items = readiness(features, host, true, { page: 5 }, []);
+  const ids = items.map((i) => i.id);
+  for (const id of ['github', 'cloudflare', 'dns', 'form-destination', 'email-service', 'turnstile', 'popup-rules']) assert.ok(ids.includes(id), id);
+  assert.equal(items.find((i) => i.id === 'cloudflare')!.status, 'needed');
+  assert.equal(items.find((i) => i.id === 'popup-rules')!.status, 'decide');
+  const steps = plan(features, items, 'classic theme', 'M1');
+  assert.ok(steps.find((s) => s.skill === 'atria-features')!.applies);
+  assert.deepEqual(steps.map((s) => s.n), steps.map((_, i) => i + 1));
+});

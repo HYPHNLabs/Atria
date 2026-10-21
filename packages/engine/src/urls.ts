@@ -1,13 +1,16 @@
 // URL helpers shared by every step. Paths are the identity of a page across
 // old and new sites, so they are normalised the same way everywhere.
 
+/** Site root: origin plus the install path for WordPress in a subfolder (example.com/blog). */
 export function originOf(input: string): string {
   const u = new URL(/^https?:\/\//.test(input) ? input : `https://${input}`);
-  return u.origin;
+  const base = u.pathname.replace(/\/+$/, '');
+  return u.origin + (base && !/\.[a-z0-9]+$/i.test(base) ? base : '');
 }
 
 export function hostSlug(origin: string): string {
-  return new URL(origin).host.replace(/[^a-z0-9.-]/gi, '_');
+  const u = new URL(origin);
+  return (u.host + u.pathname.replace(/\/$/, '')).replace(/[^a-z0-9.-]/gi, '_');
 }
 
 /** Path plus query (minus tracking params), no fragment. */

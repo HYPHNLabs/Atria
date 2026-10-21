@@ -5,7 +5,7 @@
 import type { Audit, DetectedTech, Finding } from '../manifest.ts';
 
 const HARD_BUILDERS = ['Elementor', 'WPBakery', 'Divi', 'Bricks', 'Beaver Builder', 'Oxygen', 'Avada Fusion', 'Uncode'];
-const CONTENT_TYPES = new Set(['post', 'page', 'category', 'tag', 'author', 'other', 'archive', 'attachment']);
+const CONTENT_TYPES = new Set(['post', 'page', 'category', 'tag', 'author', 'other', 'archive', 'attachment', 'media']);
 
 export function scoreAudit(tech: DetectedTech, counts: Record<string, number>, hasSitemap: boolean) {
   const reasons: string[] = [];
@@ -16,9 +16,9 @@ export function scoreAudit(tech: DetectedTech, counts: Record<string, number>, h
   const posts = counts.post ?? 0;
   const customTypes = Object.entries(counts).filter(([t, n]) => !CONTENT_TYPES.has(t) && n > 0);
   const customEntries = customTypes.reduce((s, [, n]) => s + n, 0);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const total = Object.entries(counts).filter(([t]) => t !== 'media').reduce((a, [, b]) => a + b, 0);
 
-  if (!tech.wordpress) findings.push({ severity: 'block', area: 'platform', message: 'This does not look like a WordPress site.' });
+  if (!tech.wordpress) findings.push({ severity: 'block', area: 'platform', message: 'No WordPress found on this URL (no wp-content, REST API or WordPress sitemaps). Atria migrates WordPress sites; check the address, or the site may already have moved off WordPress.' });
   if (total > 500) (score += 3), reasons.push(`${total} URLs (large site)`);
   else if (total > 100) (score += 2), reasons.push(`${total} URLs`);
   else if (total > 25) score += 1;
@@ -74,6 +74,7 @@ export function scoreAudit(tech: DetectedTech, counts: Record<string, number>, h
     { feature: 'Sitemap', detected: tech.seoPlugin ?? 'WordPress core', replacement: '@astrojs/sitemap with the same file names' },
   ];
 
+  if (!tech.wordpress) milestone = 'refer';
   const level: Audit['complexity']['level'] = milestone === 'refer' ? 'refer' : score >= 6 ? 'high' : score >= 3 ? 'medium' : 'low';
   // Hours: base by size, multiplied by complexity (CHWEB evidence: ~5–7 h by
   // hand for a brochure site, target 1–2 h automated plus review).

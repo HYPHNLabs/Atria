@@ -9,7 +9,8 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runAudit } from './audit/index.ts';
-import { auditHtml } from './report/html.ts';
+import { markdownHtml } from './report/html.ts';
+import { auditMarkdown } from './report/audit-md.ts';
 import { originOf } from './urls.ts';
 import { loadManifest, saveManifest, workspaceFor } from './workspace.ts';
 import { setConcurrency } from './http.ts';
@@ -19,12 +20,13 @@ const flag = (name: string) => {
   const i = rest.indexOf(`--${name}`);
   return i >= 0 ? (rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : 'true') : undefined;
 };
-const log = (s: string) => console.log(`· ${s}`);
+const quiet = process.argv.includes('--json') || process.argv.includes('--md');
+const log = (s: string) => (quiet ? console.error : console.log)(`· ${s}`);
 
 function usage(code = 1): never {
   console.log(`Usage: atria <audit|extract|baseline|verify|run> <url> [options]
 
-  audit <url>                         inventory + complexity + HTML report
+  audit <url> [--md|--json]           sample-based audit: features, readiness, plan → reports/audit.{md,html,json}
   extract <url>                       content, media, menus, forms → manifest
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
@@ -50,11 +52,15 @@ async function doAudit() {
   manifest.origin = audit.origin;
   await saveManifest(ws, manifest);
   await mkdir(ws.reportsDir, { recursive: true });
-  const file = join(ws.reportsDir, 'audit.html');
-  await writeFile(file, auditHtml(audit));
-  console.log(`\nAudit: ${audit.inventory.length} URLs, complexity ${audit.complexity.level}, fit ${audit.milestone}`);
-  for (const f of audit.findings) console.log(`  [${f.severity}] ${f.message}`);
-  console.log(`Report: ${file}`);
+  const md = auditMarkdown(audit);
+  await writeFile(join(ws.reportsDir, 'audit.md'), md);
+  await writeFile(join(ws.reportsDir, 'audit.html'), markdownHtml(`Migration audit — ${new URL(audit.origin).host}`, md));
+  await writeFile(join(ws.reportsDir, 'audit.json'), JSON.stringify(audit, null, 2));
+  if (flag('md')) return void process.stdout.write(md);
+  if (flag('json')) return void process.stdout.write(JSON.stringify(audit, null, 2));
+  console.log(`\nAudit: ${audit.inventory.length} URLs (${audit.sample.length} sampled), complexity ${audit.complexity.level}, fit ${audit.milestone}, playbook ${audit.extractPlaybook}`);
+  console.log(`Readiness: ${audit.readiness.filter((r) => r.status === 'needed').length} needed, ${audit.readiness.filter((r) => r.status === 'decide').length} decisions, ${audit.readiness.filter((r) => r.status === 'ready').length} ready`);
+  console.log(`Report: ${join(ws.reportsDir, 'audit.md')} (+ .html, .json)`);
 }
 
 async function doExtract() {

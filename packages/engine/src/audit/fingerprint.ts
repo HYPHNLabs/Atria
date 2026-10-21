@@ -2,6 +2,7 @@
 // and REST namespaces. Each rule names the evidence it needs so a detection
 // can be explained in the audit report.
 import type { DetectedTech } from '../manifest.ts';
+import { markupOnly } from './features.ts';
 
 type Rule = { name: string; html?: RegExp; ns?: RegExp };
 
@@ -32,28 +33,30 @@ const FORMS: Rule[] = [
   { name: 'Formidable', html: /frm_forms|formidable/ },
 ];
 const COMMERCE: Rule[] = [
-  { name: 'WooCommerce', html: /woocommerce/, ns: /^wc\// },
+  { name: 'WooCommerce', html: /class="[^"]*\bwoocommerce\b|\/plugins\/woocommerce\/|wc-block-|add_to_cart/, ns: /^wc\// },
   { name: 'Easy Digital Downloads', html: /edd-/, ns: /^edd/ },
 ];
 const MULTILINGUAL: Rule[] = [
-  { name: 'WPML', html: /wpml|sitepress-multilingual/ },
-  { name: 'Polylang', html: /polylang|pll_/, ns: /^pll/ },
-  { name: 'TranslatePress', html: /trp-|translatepress/ },
-  { name: 'Weglot', html: /weglot/ },
+  { name: 'WPML', html: /\/plugins\/sitepress-multilingual-cms\/|class="[^"]*\bwpml-ls/ },
+  { name: 'Polylang', html: /\/plugins\/polylang\/|class="[^"]*\bpll-/, ns: /^pll/ },
+  { name: 'TranslatePress', html: /\/plugins\/translatepress-multilingual\/|trp-language-switcher/ },
+  { name: 'Weglot', html: /cdn\.weglot\.com/ },
 ];
 const MEMBERSHIP: Rule[] = [
-  { name: 'MemberPress', html: /memberpress|mepr-/ },
-  { name: 'LearnDash', html: /learndash/, ns: /^ldlms/ },
-  { name: 'LifterLMS', html: /lifterlms/, ns: /^llms/ },
-  { name: 'BuddyPress', html: /buddypress/, ns: /^buddypress/ },
-  { name: 'bbPress', html: /bbpress/ },
-  { name: 'Paid Memberships Pro', html: /pmpro/ },
+  { name: 'MemberPress', html: /\/plugins\/memberpress\/|class="[^"]*\bmepr-/ },
+  { name: 'LearnDash', html: /\/plugins\/sfwd-lms\/|class="[^"]*\blearndash-/, ns: /^ldlms/ },
+  { name: 'LifterLMS', html: /\/plugins\/lifterlms\/|class="[^"]*\bllms-/, ns: /^llms/ },
+  { name: 'BuddyPress', html: /\/plugins\/buddypress\/|buddypress-wrap/, ns: /^buddypress/ },
+  { name: 'bbPress', html: /\/plugins\/bbpress\/|class="[^"]*\bbbp-/ },
+  { name: 'Paid Memberships Pro', html: /\/plugins\/paid-memberships-pro\/|class="[^"]*\bpmpro_/ },
 ];
 
 const hits = (rules: Rule[], html: string, ns: string[]) =>
   rules.filter((r) => (r.html && r.html.test(html)) || (r.ns && ns.some((n) => r.ns!.test(n)))).map((r) => r.name);
 
-export function fingerprint(html: string, headers: Record<string, string>, restNamespaces: string[], restReachable: boolean): DetectedTech {
+export function fingerprint(rawHtml: string, headers: Record<string, string>, restNamespaces: string[], restReachable: boolean): DetectedTech {
+  // Match markup, not prose: a post mentioning "WooCommerce" is not a store.
+  const html = markupOnly(rawHtml);
   const generator = html.match(/<meta[^>]+name=["']generator["'][^>]+content=["']WordPress\s*([\d.]+)?/i);
   const theme = html.match(/\/wp-content\/themes\/([a-z0-9_-]+)\//i)?.[1] ?? null;
   const plugins = [...new Set([...html.matchAll(/\/wp-content\/plugins\/([a-z0-9_-]+)\//gi)].map((m) => m[1].toLowerCase()))].sort();

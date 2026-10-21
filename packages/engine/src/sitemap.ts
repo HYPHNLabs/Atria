@@ -22,26 +22,44 @@ export function parseSitemapXml(xml: string): { kind: 'index' | 'urlset' | 'unkn
   return { kind, entries: entries.filter((e) => e.loc) };
 }
 
-export async function discoverSitemaps(origin: string, robotsSitemaps: string[]): Promise<{ sitemaps: string[]; urls: SitemapUrl[] }> {
-  const roots = [...new Set([...robotsSitemaps, ...CANDIDATES.map((c) => origin + c)])];
+// The audit needs the shape of the site, not every URL: big sites are read
+// up to these limits and reported as truncated.
+export const MAX_SITEMAP_FILES = 25;
+export const MAX_URLS = 5000;
+
+export async function discoverSitemaps(origin: string, robotsSitemaps: string[]): Promise<{ sitemaps: string[]; urls: SitemapUrl[]; truncated: boolean; listed: number }> {
+  // A subfolder install (example.com/blog) has its own sitemaps; robots.txt
+  // at the domain root describes the whole domain, so it comes second.
+  const subfolder = new URL(origin).pathname.replace(/\/$/, '') !== '';
+  const own = CANDIDATES.map((c) => origin + c);
+  const roots = [...new Set(subfolder ? [...own, ...robotsSitemaps] : [...robotsSitemaps, ...own])];
   const seen = new Set<string>();
   const urls: SitemapUrl[] = [];
   const sitemaps: string[] = [];
+  let truncated = false;
+  let listed = 0; // sitemap files referenced, read or not
 
   async function walk(url: string, depth: number): Promise<boolean> {
     if (seen.has(url) || depth > 3) return false;
+    if (sitemaps.length >= MAX_SITEMAP_FILES || urls.length >= MAX_URLS) {
+      truncated = true;
+      return false;
+    }
     seen.add(url);
     const r = await get(url, { accept: 'application/xml,text/xml' });
     if (r.status !== 200) return false;
     const parsed = parseSitemapXml(r.body);
     if (parsed.kind === 'index') {
-      await Promise.all(parsed.entries.map((e) => walk(e.loc, depth + 1)));
+      listed += parsed.entries.length;
+      for (const e of parsed.entries) await walk(e.loc, depth + 1);
       return true;
     }
     if (parsed.kind === 'urlset') {
       const name = pathOf(url).replace(/^\//, '');
       sitemaps.push(name);
-      for (const e of parsed.entries) if (sameSite(e.loc, origin)) urls.push({ ...e, sitemap: name });
+      const base = new URL(origin).pathname.replace(/\/$/, '');
+      if (isMediaSitemap(name)) return true;
+      for (const e of parsed.entries) if (sameSite(e.loc, origin) && new URL(e.loc).pathname.startsWith(base)) urls.push({ ...e, sitemap: name.split('/').pop()! });
       return true;
     }
     return false;
@@ -50,14 +68,27 @@ export async function discoverSitemaps(origin: string, robotsSitemaps: string[])
   for (const root of roots) {
     const found = await walk(root, 0);
     // One working root is enough unless robots.txt listed several.
-    if (found && !robotsSitemaps.includes(root)) break;
+    if (found && (subfolder || !robotsSitemaps.includes(root))) break;
   }
-  return { sitemaps: sitemaps.sort(), urls };
+  return { sitemaps: sitemaps.sort(), urls: urls.slice(0, MAX_URLS), truncated, listed };
+}
+
+/** Sitemaps that list media, not pages. */
+export const isMediaSitemap = (name: string) => /(image|video|news)-sitemap|sitemap-(image|video|news)/i.test(name);
+
+/** Type from the URL shape, for generic sitemap names (Jetpack's sitemap-1.xml). */
+export function typeFromUrl(path: string): string {
+  if (/^\/(?:[^/]+\/)?\d{4}\/\d{2}\//.test(path)) return 'post';
+  if (/\/category\//.test(path)) return 'category';
+  if (/\/tag\//.test(path)) return 'tag';
+  if (/\/author\//.test(path)) return 'author';
+  return 'page';
 }
 
 /** Guesses the content type a sitemap holds from its file name. */
 export function typeFromSitemap(name: string): string {
   const n = name.toLowerCase();
+  if (/^sitemap-?\d*\.xml$/.test(n)) return 'generic';
   let m = n.match(/wp-sitemap-posts-([a-z0-9_-]+?)-\d+\.xml/);
   if (m) return m[1];
   m = n.match(/wp-sitemap-taxonomies-([a-z0-9_-]+?)-\d+\.xml/);

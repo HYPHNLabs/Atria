@@ -2,10 +2,14 @@
 // and how it can be migrated. Read-only against the customer's site.
 import { get, getJson } from '../http.ts';
 import { Audit, type InventoryUrl } from '../manifest.ts';
-import { discoverSitemaps, typeFromSitemap } from '../sitemap.ts';
+import { discoverSitemaps, typeFromSitemap, typeFromUrl } from '../sitemap.ts';
 import { originOf, pathOf } from '../urls.ts';
 import { fingerprint } from './fingerprint.ts';
 import { scoreAudit } from './score.ts';
+import { detectFeatures, themeType } from './features.ts';
+import { hostInfo } from './host.ts';
+import { contentHtml, fetchSample, pickSample, seoHealth } from './sample.ts';
+import { plan, readiness } from './readiness.ts';
 
 export function parseRobots(txt: string) {
   const sitemaps = [...txt.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => m[1]);
@@ -29,10 +33,10 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
   const home = await get(origin + '/', { accept: 'text/html' });
   if (home.status === 0) throw new Error(`Could not reach ${origin}: ${home.body}`);
   // Follow a host redirect (e.g. apex → www) so everything uses the canonical origin.
-  const finalOrigin = new URL(home.url).origin;
+  const finalOrigin = new URL(home.url).origin + new URL(origin).pathname.replace(/\/$/, '');
   if (finalOrigin !== origin) log(`Site redirects to ${finalOrigin}; using that.`);
 
-  const robotsRes = await get(finalOrigin + '/robots.txt', { accept: 'text/plain' });
+  const robotsRes = await get(new URL(finalOrigin).origin + '/robots.txt', { accept: 'text/plain' });
   const robots = robotsRes.status === 200 ? { found: true, ...parseRobots(robotsRes.body) } : { found: false, sitemaps: [], disallowAll: false };
 
   const rest = await getJson<{ namespaces?: string[]; name?: string }>(finalOrigin + '/wp-json/');
@@ -40,12 +44,13 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
   const tech = fingerprint(home.body, home.headers, namespaces, namespaces.includes('wp/v2'));
   log(`Detected: ${tech.wordpress ? `WordPress ${tech.version ?? ''}` : 'not WordPress'}; theme ${tech.theme ?? '?'}; builders ${tech.builders.join(', ') || 'none'}`);
 
-  const { sitemaps, urls } = await discoverSitemaps(finalOrigin, robots.sitemaps);
+  const { sitemaps, urls, truncated, listed } = await discoverSitemaps(finalOrigin, robots.sitemaps);
   log(`Sitemaps: ${sitemaps.length} files, ${urls.length} URLs`);
 
   const inventory: InventoryUrl[] = urls.map((u) => {
     const path = pathOf(u.loc);
-    const type = typeFromSitemap(u.sitemap);
+    const fromName = typeFromSitemap(u.sitemap);
+    const type = fromName === 'generic' ? typeFromUrl(path) : fromName;
     // A custom type's sitemap often lists its archive (/podcast/) too.
     return { url: u.loc, path, type: type !== 'page' && path === `/${type}/` ? 'archive' : type, lastmod: u.lastmod, images: u.images, source: u.sitemap };
   });
@@ -74,10 +79,38 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
     }
   }
 
+  if (tech.restApi) {
+    const media = await get(`${finalOrigin}/wp-json/wp/v2/media?per_page=1&_fields=id`, { accept: 'application/json' });
+    const total = Number(media.headers['x-wp-total']);
+    if (Number.isFinite(total)) counts.media = total;
+  }
+
+  // ---- Sample-based deep read: features, builders, SEO health ----
+  const sample = pickSample(inventory);
+  log(`Reading a sample of ${sample.length} pages (not the whole site)`);
+  const sampled = await fetchSample(sample, finalOrigin);
+  const pagesHtml = [{ path: '/', html: home.body }, ...sampled.filter((p) => p.path !== '/' && p.html).map((p) => ({ path: p.path, html: p.html }))];
+  const features = detectFeatures(pagesHtml, tech.plugins, namespaces);
+  const builderIds = features.filter((f) => f.category === 'builder').map((f) => f.id);
+  const tt = themeType(home.body);
+  const nonBlockBuilders = features.filter((f) => f.category === 'builder' && f.id !== 'gutenberg');
+  const extractPlaybook = nonBlockBuilders.length ? nonBlockBuilders.map((b) => b.name).join(' + ') : tt === 'block' ? 'block theme' : builderIds.includes('gutenberg') ? 'classic theme with blocks' : 'classic theme';
+  const host = await hostInfo(finalOrigin, home.headers);
+  const seo = seoHealth(sampled);
+  log(`Features: ${features.length} detected; playbook: ${extractPlaybook}; DNS: ${host.dnsProvider ?? '?'}`);
+
   const scored = scoreAudit(tech, counts, sitemaps.length > 0);
+  if (truncated) scored.findings.unshift({ severity: 'info', area: 'content', message: `Large site: counts come from the first ${sitemaps.length} of ${listed} sitemap files (${urls.length} URLs read). A full inventory runs during extraction.` });
+  const effortScore = features.reduce((s, f) => s + ({ none: 0, S: 0, M: 1, L: 2, XL: 4 } as Record<string, number>)[f.effort], 0);
+  if (effortScore >= 3) scored.complexity.reasons.push(`${features.filter((f) => ['M', 'L', 'XL'].includes(f.effort)).map((f) => f.name).join(', ')} need real rebuild work`);
+  if (host.notFound.soft404) scored.findings.push({ severity: 'high', area: 'seo', message: 'Unknown URLs return 200 (soft 404). The new site will return real 404s.' });
+  if (host.httpsRedirect === false) scored.findings.push({ severity: 'warn', area: 'seo', message: 'http:// does not redirect to https://.' });
+  for (const f of features.filter((x) => x.blocker)) scored.findings.push({ severity: 'block', area: 'scope', message: `${f.name}: ${f.becomes}` });
+  const readinessItems = readiness(features, host, tech.restApi, counts, tech.analytics);
+  const steps = plan(features, readinessItems, extractPlaybook, scored.milestone);
   if (internalTypes.length)
     scored.findings.push({ severity: 'info', area: 'content', message: `Non-public content types (layout blocks or templates, not pages): ${internalTypes.join(', ')}. Their output is captured from the rendered pages.` });
-  const unlisted = Object.entries(counts).filter(([t, n]) => n > inventory.filter((i) => i.type === t).length);
+  const unlisted = Object.entries(counts).filter(([t, n]) => t !== 'media' && n > inventory.filter((i) => i.type === t).length);
   if (unlisted.length)
     scored.findings.push({ severity: 'warn', area: 'seo', message: `Published entries missing from sitemaps: ${unlisted.map(([t, n]) => `${t} ${n - inventory.filter((i) => i.type === t).length}`).join(', ')}. They will be migrated and their URLs kept.` });
   if (robots.disallowAll) scored.findings.unshift({ severity: 'warn', area: 'seo', message: 'robots.txt blocks all crawlers (Disallow: /). Check this is intended before migrating.' });
@@ -91,5 +124,14 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
     sitemaps,
     robots,
     ...scored,
+    // Per page, only the content area counts: themes use builder markup in headers/footers too.
+    sample: sampled.map((p) => ({ path: p.path, type: p.type, status: p.status, builders: p.html ? detectFeatures([{ path: p.path, html: contentHtml(p.html) }], [], []).filter((f) => f.category === 'builder').map((f) => f.name) : [] })),
+    themeType: tt,
+    extractPlaybook,
+    features,
+    host,
+    seo,
+    readiness: readinessItems,
+    plan: steps,
   });
 }

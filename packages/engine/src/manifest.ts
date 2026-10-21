@@ -57,6 +57,21 @@ export const Audit = z.object({
   replacements: z.array(z.object({ feature: z.string(), detected: z.string(), replacement: z.string() })),
   findings: z.array(Finding),
   estimate: z.object({ tier: z.string(), hoursLow: z.number(), hoursHigh: z.number(), priceLow: z.number(), priceHigh: z.number(), currency: z.string() }),
+  // v1 audit engine (sample-based):
+  sample: z.array(z.object({ path: z.string(), type: z.string(), status: z.number(), builders: z.array(z.string()) })).default([]),
+  themeType: z.enum(['block', 'classic']).default('classic'),
+  extractPlaybook: z.string().default('classic theme'),
+  features: z
+    .array(
+      z.object({ id: z.string(), name: z.string(), category: z.string(), becomes: z.string(), effort: z.string(), skill: z.string(), needs: z.array(z.string()), blocker: z.boolean(), pages: z.array(z.string()) }),
+    )
+    .default([]),
+  host: z.record(z.string(), z.unknown()).default({}),
+  seo: z.record(z.string(), z.unknown()).default({}),
+  readiness: z.array(z.object({ id: z.string(), label: z.string(), status: z.string(), why: z.string(), ask: z.string(), detected: z.string().optional() })).default([]),
+  plan: z
+    .array(z.object({ n: z.number(), skill: z.string(), title: z.string(), applies: z.boolean(), does: z.string(), needs: z.array(z.string()), effort: z.string(), choice: z.array(z.string()).optional() }))
+    .default([]),
 });
 export type Audit = z.infer<typeof Audit>;
 
