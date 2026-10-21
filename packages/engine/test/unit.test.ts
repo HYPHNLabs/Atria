@@ -228,3 +228,32 @@ test('seo: plan finds issues; fixes become allowlist rules', async () => {
   const rules = rulesFor(plan, { decidedAt: '', issues: { 'duplicate-titles': { choice: 'fix', reason: 'Distinct titles' }, 'multiple-h1': { choice: 'preserve' } } });
   assert.deepEqual(rules, [{ id: 'seo-fix-duplicate-titles', path: ['/a/', '/b/'], kind: ['title', 'og'], reason: 'Distinct titles' }]);
 });
+
+import { componentKey, deriveTokens, tokensCss, planComponents } from '../src/look/plan.ts';
+
+test('look: sections group into components; tokens per mode', () => {
+  assert.equal(componentKey({ role: 'columns', columns: 3, images: 2, buttons: 0, background: true }), 'columns|3|img|bg');
+  assert.equal(componentKey({ role: 'hero', columns: 2, images: 1, buttons: 1, background: false }), 'hero||img|');
+  const sec = (role: string, columns: number, images = 0) => ({ index: 0, role, heading: null, columns, widgets: [], images, buttons: 0, words: 10, background: false, html: '<p>x</p>', cols: [], bgImage: null, spans: [] });
+  const entries = [
+    { path: '/a/', layout: [sec('hero', 1), sec('columns', 3, 3)] },
+    { path: '/b/', layout: [sec('hero', 1), sec('columns', 3, 3), sec('cta', 1)] },
+  ] as never;
+  const comps = planComponents(entries, []);
+  assert.deepEqual(comps.map((c) => [c.name, c.uses]), [['Hero', 2], ['Columns3ColMedia', 2], ['CallToAction', 1]]);
+  const design = {
+    type: { body: { family: 'Lato', size: 16, weight: 400, lineHeight: 1.6, letterSpacing: 0, color: 'rgb(20, 20, 20)', transform: 'none' }, h1: { family: 'Lora', size: 52, weight: 700, lineHeight: 1.1, letterSpacing: -0.01, color: '', transform: 'none' }, h2: { family: 'Lora', size: 34, weight: 700, lineHeight: 1.2, letterSpacing: 0, color: '', transform: 'none' }, h3: null, small: null },
+    colors: { text: 'rgb(20, 20, 20)', background: 'rgb(255, 255, 255)', link: 'rgb(200, 30, 60)', palette: [] },
+    buttons: [{ bg: 'rgb(200, 30, 60)', color: 'rgb(255, 255, 255)', radius: '4px', padding: '12px 24px', font: 'Lato', size: 16, weight: 600, border: '' }],
+    layout: { containerMax: 1140, sectionPaddingY: [120], gridGaps: [30], radius: ['8px'] },
+  } as never;
+  const f = deriveTokens(design, 'faithful', []);
+  assert.equal(f.fontHeading, 'Lora');
+  assert.equal(f.colors.primary, '#c81e3c');
+  assert.equal(f.radius.button, '4px');
+  assert.equal(f.container, 1140);
+  const r = deriveTokens(design, 'refresh', []);
+  assert.equal(r.colors.primary, '#c81e3c'); // same brand
+  assert.equal(r.radius.button, '999px'); // cleaner system
+  assert.ok(tokensCss(r).includes('--atria-primary: #c81e3c'));
+});

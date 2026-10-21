@@ -126,7 +126,7 @@ export const ContentEntry = z.object({
   builder: z.string().nullable(), // page builder that produced the HTML, if any
   playbook: z.string().default('classic'), // extraction playbook used for this page
   layout: z
-    .array(z.object({ index: z.number(), role: z.string(), heading: z.string().nullable(), columns: z.number(), widgets: z.array(z.object({ type: z.string(), count: z.number() })), images: z.number(), buttons: z.number(), words: z.number(), background: z.boolean() }))
+    .array(z.object({ index: z.number(), role: z.string(), heading: z.string().nullable(), columns: z.number(), widgets: z.array(z.object({ type: z.string(), count: z.number() })), images: z.number(), buttons: z.number(), words: z.number(), background: z.boolean(), html: z.string().default(''), cols: z.array(z.string()).default([]), bgImage: z.string().nullable().default(null), spans: z.array(z.number()).default([]) }))
     .default([]),
   status: z.string().default('publish'),
   seo: SeoFields,

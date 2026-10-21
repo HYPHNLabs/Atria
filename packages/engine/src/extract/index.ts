@@ -198,7 +198,20 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
     const wx = wxrByPath.get(t.path);
     if (wx?.meta._elementor_data && wx.meta._elementor_data !== '[]') {
       const w = elementorWidgets(wx.meta._elementor_data);
-      if (Object.keys(w).length) layout.push({ index: layout.length, role: 'other', heading: 'Elementor data (WXR)', columns: 0, widgets: Object.entries(w).map(([type, count]) => ({ type, count })), images: 0, buttons: 0, words: 0, background: false });
+      if (Object.keys(w).length) layout.push({ index: layout.length, role: 'other', heading: 'Elementor data (WXR)', columns: 0, widgets: Object.entries(w).map(([type, count]) => ({ type, count })), images: 0, buttons: 0, words: 0, background: false, html: '', cols: [], bgImage: null, spans: [] });
+    }
+    // Each section keeps its own cleaned markup so templates can rebuild it as a component.
+    for (const sec of layout) {
+      if (sec.html) sec.html = cleanContent(sec.html, t.url, origin, formIds).html;
+      sec.cols = sec.cols.map((c) => cleanContent(c, t.url, origin, formIds).html).filter((c) => c.trim());
+      if (sec.bgImage) {
+        try {
+          const abs = new URL(sec.bgImage, t.url).toString();
+          sec.bgImage = sameSite(abs, origin) ? pathOf(abs) : abs;
+        } catch {
+          sec.bgImage = null;
+        }
+      }
     }
     const cleaned = cleanContent(sourceHtml, t.url, origin, formIds);
     if (!cleaned.markdown && t.type !== 'page') warnings.push(`${t.path}: no content extracted.`);

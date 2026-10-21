@@ -14,6 +14,10 @@ export type Section = {
   buttons: number;
   words: number;
   background: boolean;
+  html: string; // the section's own markup (raw here; cleaned by the extractor)
+  cols: string[]; // per-column markup when the section has columns
+  bgImage: string | null; // background image URL (builders put it in styles, not <img>)
+  spans: number[]; // column widths in twelfths, when the builder states them
 };
 
 export type Playbook = 'elementor' | 'wpbakery' | 'divi' | 'bricks' | 'blocks' | 'classic';
@@ -82,8 +86,29 @@ function summarise($: cheerio.CheerioAPI, el: any, index: number, columnsSel: st
   const counts = new Map<string, number>();
   for (const w of widgetTypes) counts.set(w, (counts.get(w) ?? 0) + 1);
   const widgets = [...counts].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
-  // Columns: the first row of column elements (capped: grids of cards are not 40 columns).
-  const columns = Math.min(12, Math.max(1, node.find(columnsSel).filter((_, c) => $(c).parents(columnsSel).length === $(el).parents(columnsSel).length).length));
+  // Columns: the shallowest level where the section really splits. Some
+  // builders (Uncode, nested Elementor) wrap the real columns in one
+  // full-width parent column.
+  const all = node.find(columnsSel);
+  const base = $(el).parents(columnsSel).length;
+  let colEls = all.filter((_, c) => $(c).parents(columnsSel).length === base);
+  for (let depth = base + 1; colEls.length === 1 && depth < base + 4; depth++) {
+    const deeper = all.filter((_, c) => $(c).parents(columnsSel).length === depth);
+    if (deeper.length > 1) colEls = deeper;
+  }
+  const columns = Math.min(12, Math.max(1, colEls.length));
+  // Relative widths (12-column grids, or % widths) for faithful layouts.
+  const spans = colEls
+    .map((_, c) => {
+      const cls = $(c).attr('class') ?? '';
+      const m = cls.match(/\b(?:col-lg-|vc_col-(?:lg|md|sm)-|col-md-|elementor-col-|et_pb_column_)(\d+)(?:_(\d+))?/);
+      if (m?.[2]) return (Number(m[1]) / Number(m[2])) * 12; // Divi 1_3
+      if (m) return /elementor-col-/.test(m[0]) ? (Number(m[1]) / 100) * 12 : Number(m[1]);
+      const w = ($(c).attr('style') ?? '').match(/width:\s*([\d.]+)%/);
+      return w ? (Number(w[1]) / 100) * 12 : 0;
+    })
+    .get()
+    .map((n) => Math.round(n * 10) / 10);
   const hasForm = node.find('form').length > 0;
   const role: Section['role'] =
     index === 0 && (node.find('h1').length > 0 || background) ? 'hero'
@@ -95,7 +120,13 @@ function summarise($: cheerio.CheerioAPI, el: any, index: number, columnsSel: st
     : node.find('iframe, video').length > 0 ? 'media'
     : words > 0 ? 'text'
     : 'other';
-  return { index, role, heading, columns, widgets, images, buttons, words, background };
+  const cols = colEls.length > 1 && colEls.length <= 12 ? colEls.map((_, c) => $.html(c)).get() : [];
+  const bgSrc = [node.attr('style') ?? '', ...node.find('[style*="background"]').map((_, b) => $(b).attr('style') ?? '').get(), node.attr('data-bg') ?? '', node.find('[data-bg]').first().attr('data-bg') ?? '']
+    .join(' ')
+    .match(/url\((['"]?)([^'")]+)\1\)|^(https?:\/\/\S+)/);
+  const coverImg = node.find('.wp-block-cover__image-background, .elementor-background-slideshow img, .background-element img').first().attr('src');
+  const bgImage = bgSrc?.[2] ?? bgSrc?.[3] ?? coverImg ?? null;
+  return { index, role, heading, columns, widgets, images, buttons, words, background: background || Boolean(bgImage), html: $.html(el), cols, spans: cols.length && spans.every((n) => n > 0) ? spans : [], bgImage };
 }
 
 export function playbookFor(builders: string[], themeType: 'block' | 'classic'): Playbook {
@@ -139,11 +170,19 @@ export function outline(contentHtml: string, playbook: Playbook): Section[] {
           const block = ($(el).attr('class') ?? '').match(/wp-block-([a-z0-9-]+)/)?.[1];
           return [block ?? el.tagName];
         });
-        return summarise(wrap, wrap('#g')[0], i, '.wp-block-column', types);
+        const sec = summarise(wrap, wrap('#g')[0], i, '.wp-block-column', types);
+        return { ...sec, html: wrap('#g').html() ?? '' };
       });
   }
   const reader = READERS[playbook];
   let tops = root.find(reader.sections).filter((_, el) => $(el).parents(reader.sections).length === 0);
   if (!tops.length) tops = root.children();
   return tops.map((i, el) => summarise($, el, i, reader.columns, reader.widget(el, $))).get();
+}
+
+/** CSS selector for a page's top-level sections, for screenshots in the browser. */
+export function sectionSelector(playbook: Playbook): string {
+  if (playbook === 'classic' || playbook === 'blocks') return 'main > *, article > *, .entry-content > *';
+  const sel = READERS[playbook].sections;
+  return `:is(${sel}):not(:is(${sel}) :is(${sel}))`;
 }

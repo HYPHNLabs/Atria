@@ -9,7 +9,7 @@
     "deploy": "astro build && wrangler deploy"
   },
   "dependencies": {
-    "astro": "^7.4.1"
+    "astro": "7.4.1"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",

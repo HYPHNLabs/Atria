@@ -130,11 +130,18 @@ export function cleanContent(html: string, pageUrl: string, origin: string, form
     if (srcset) img.attr('srcset', srcset);
   });
 
+  // Links styled as buttons stay buttons (the class is about to go).
+  root.find('a').each((_, el) => {
+    const cls = $(el).attr('class') ?? '';
+    const parentCls = $(el).parent().attr('class') ?? '';
+    if (/\b(button|btn|vc_btn3|elementor-button|et_pb_button|wp-block-button__link|brxe-button)\b/.test(`${cls} ${parentCls}`)) $(el).attr('data-atria-button', '');
+  });
+
   // Strip attributes down to the semantic ones.
   root.find('*').each((_, el) => {
     if (el.type !== 'tag') return;
     const keep = KEEP_ATTRS[el.tagName] ?? [];
-    for (const attr of Object.keys(el.attribs)) if (!keep.includes(attr) && attr !== 'data-atria-form') delete el.attribs[attr];
+    for (const attr of Object.keys(el.attribs)) if (!keep.includes(attr) && attr !== 'data-atria-form' && attr !== 'data-atria-button') delete el.attribs[attr];
   });
 
   // Internal links and images: root-relative, so they survive the host change.

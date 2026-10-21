@@ -32,11 +32,16 @@ function usage(code = 1): never {
                                       content, layout outline, media, menus, forms → manifest
   seo <url> [--limit n | --only /a/,/b/] [--redirects plugin.csv] [--gsc pages.csv] [--screenshots] [--md]
                                       freeze the search footprint and plan redirects/issues
+  look <url> [--mode faithful|refresh] [--only /a/,/b/ | --pages n] [--md]
+                                      read the live design, plan components, write tokens
+  look-compare <url> --candidate <new-site-url> [--only /a/]
+                                      screenshot rebuilt sections next to the originals
   seo-decide <url>                    turn "fix" decisions (seo-decisions.json) into verification allowlist rules
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
           [--allowlist <file>] [--tier refresh|lift]
-  build <url> [--out <dir>] [--no-uploads]  generate the Astro site
+  build <url> [--out <dir>] [--no-uploads] [--reset-template]
+                                      generate the Astro site (keeps refined components)
   run <url>                           audit + extract + baseline
 
 Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria`);
@@ -96,7 +101,7 @@ async function doBaseline() {
 
 async function doBuild() {
   const { runBuild } = await import('./build/index.ts');
-  const r = await runBuild(ws, manifest, { out: flag('out'), downloadUploads: flag('no-uploads') === undefined, log });
+  const r = await runBuild(ws, manifest, { out: flag('out'), downloadUploads: flag('no-uploads') === undefined, resetTemplate: flag('reset-template') !== undefined, log });
   console.log(`\nBuilt ${r.routes} routes, ${r.redirects} redirects, ${r.uploads} uploads → ${r.out}`);
   if (r.uncovered) console.log(`  [warn] ${r.uncovered} live URLs have no route yet`);
   console.log(`Next: cd ${r.out} && pnpm install && pnpm build && pnpm preview, then atria verify ${origin} --candidate http://localhost:8787`);
@@ -121,6 +126,70 @@ async function doSeo() {
   if (flag('md')) return void process.stdout.write(md);
   console.log(`\nFroze ${summary.pages} URLs · ${plan.redirects.length} redirects · ${plan.sitemaps.length} sitemaps · ${plan.issues.length} issues to decide`);
   console.log(`Report: ${join(ws.reportsDir, 'seo.md')} (+ .html) · plan: ${join(ws.root, 'seo.json')}`);
+}
+
+async function doLook() {
+  const { captureDesign } = await import('./look/capture.ts');
+  const { planComponents, deriveTokens, tokensCss } = await import('./look/plan.ts');
+  const { lookMarkdown } = await import('./report/look-md.ts');
+  const { sectionSelector } = await import('./extract/layout.ts');
+  const { relative } = await import('node:path');
+  if (!manifest.extraction) throw new Error(`No extraction for ${origin}. Run: atria extract ${origin}`);
+  const mode = (flag('mode') ?? 'faithful') as 'faithful' | 'refresh';
+  if (!['faithful', 'refresh'].includes(mode)) throw new Error('--mode must be faithful or refresh');
+  const entries = manifest.extraction.entries;
+  // Read the design from a few pages: named ones, else builder pages first (they carry the design).
+  const only = flag('only')?.split(',').map((x) => x.trim()).filter(Boolean);
+  const pages = only?.length ? only : [...entries].sort((a, b) => b.layout.length - a.layout.length).slice(0, Number(flag('pages') ?? 3)).map((e) => e.path);
+  const playbook = (entries.find((e) => pages.includes(e.path) && e.playbook !== 'classic')?.playbook ?? 'classic') as import('./extract/layout.ts').Playbook;
+  const designDir = join(ws.root, 'design');
+  log(`Reading the design from ${pages.length} pages (${playbook})`);
+  const design = await captureDesign(manifest.origin, pages, designDir, sectionSelector(playbook), log);
+  const components = planComponents(entries, design.sectionShots);
+  const tokens = deriveTokens(design, mode, manifest.extraction.brand.fonts);
+  await writeFile(join(designDir, 'design.json'), JSON.stringify(design, null, 2));
+  await writeFile(join(designDir, 'components.json'), JSON.stringify(components, null, 2));
+  await writeFile(join(designDir, 'tokens.json'), JSON.stringify(tokens, null, 2));
+  await writeFile(join(designDir, 'tokens.css'), tokensCss(tokens));
+  const md = lookMarkdown(manifest.origin, design, tokens, components, (f) => relative(ws.reportsDir, f));
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'look.md'), md);
+  await writeFile(join(ws.reportsDir, 'look.html'), markdownHtml(`Look and feel — ${new URL(manifest.origin).host}`, md));
+  if (flag('md')) return void process.stdout.write(md);
+  console.log(`\nDesign: ${design.fonts.map((f) => f.family).slice(0, 3).join(', ')} · ${components.length} components · ${design.sectionShots.length} section shots · mode ${mode}`);
+  console.log(`Report: ${join(ws.reportsDir, 'look.md')} (+ .html) · tokens: ${join(designDir, 'tokens.css')}`);
+}
+
+async function doLookCompare() {
+  // Faithful loop: screenshot each rebuilt section and pair it with the original's.
+  const { captureDesign } = await import('./look/capture.ts');
+  const { compareImages } = await import('./verify/visual.ts');
+  const { readJson } = await import('./workspace.ts');
+  const candidate = flag('candidate');
+  if (!candidate) throw new Error('--candidate <url of the new site> is required');
+  const design = await readJson<import('./look/capture.ts').Design>(join(ws.root, 'design', 'design.json')).catch(() => {
+    throw new Error(`No design capture for ${origin}. Run: atria look ${origin}`);
+  });
+  const pages = flag('only')?.split(',').map((x) => x.trim()) ?? design.pages;
+  const outDir = join(ws.root, 'design', 'compare');
+  const fresh = await captureDesign(originOf(candidate), pages, outDir, '[data-section]', log);
+  const rows: string[] = ['# Section comparison', '', `Old site vs \`${candidate}\` (desktop, 1440px). Match is pixel similarity over the shared area; layout and copy matter more than exact pixels.`, '', '| Page | # | Heading | Match | Old | New |', '|---|---|---|---|---|---|'];
+  const { relative } = await import('node:path');
+  for (const page of pages) {
+    const olds = design.sectionShots.filter((x) => x.page === page);
+    const news = fresh.sectionShots.filter((x) => x.page === page);
+    for (let i = 0; i < Math.max(olds.length, news.length); i++) {
+      const o = olds[i];
+      const n = news.find((x) => o?.style?.heading && x.style?.heading && x.style.heading.toLowerCase() === o.style.heading.toLowerCase()) ?? news[i];
+      let match = '—';
+      if (o && n) match = `${(await compareImages(o.file, n.file, null)).match}%`;
+      rows.push(`| \`${page}\` | ${i + 1} | ${(o?.style?.heading ?? n?.style?.heading ?? '').slice(0, 50)} | ${match} | ${o ? `[old](${relative(ws.reportsDir, o.file)})` : 'missing'} | ${n ? `[new](${relative(ws.reportsDir, n.file)})` : 'missing'} |`);
+    }
+  }
+  const md = rows.join('\n') + '\n';
+  await writeFile(join(ws.reportsDir, 'look-compare.md'), md);
+  await writeFile(join(ws.reportsDir, 'look-compare.html'), markdownHtml(`Section comparison — ${new URL(manifest.origin).host}`, md));
+  console.log(md);
 }
 
 async function doSeoDecide() {
@@ -172,6 +241,12 @@ switch (command) {
     break;
   case 'seo':
     await doSeo();
+    break;
+  case 'look':
+    await doLook();
+    break;
+  case 'look-compare':
+    await doLookCompare();
     break;
   case 'seo-decide':
     await doSeoDecide();

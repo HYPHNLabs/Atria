@@ -7,9 +7,10 @@ Audit a WordPress site for migration to Astro on Cloudflare, then migrate it ste
 | `/atria:audit <site>` | Read-only audit of 5–15 sample pages. Covers what's there, what's at risk, the readiness checklist and the migration plan, then asks: stop or continue. |
 | `/atria:readiness <site>` | Walks the checklist (GitHub, Cloudflare, DNS, WordPress access, forms, popups, consent…), recording answers or parking items. |
 | `/atria:seo <site>` | Freezes the search footprint (every URL's title, description, canonical, robots, OG, hreflang, schema; redirects; sitemaps; robots.txt; feeds; 404s), plans redirects (plus a redirect-plugin export and Search Console URLs), and walks through preserve-or-fix decisions. Fixes become verification rules with reasons. |
+| `/atria:look <site> [faithful\|refresh]` | Reads the live design (fonts, type scale, colours, buttons, spacing, per-section style and screenshots), plans components from the layout outlines, builds a sample and compares every section with the original until it matches (faithful), or rebuilds the same content and brand on a cleaner system (refresh). |
 | `/atria:extract <site>` | Extracts content with a playbook per builder (WPBakery, Elementor, Divi/Bricks, block theme, classic), plus a layout outline of every page. Runs a sample first; the whole site only with your approval. Accepts a WXR export (`--wxr`). |
 
-Coming next: `look`, `features`, `deploy`, `verify`, `launch`.
+Coming next: `features`, `deploy`, `verify`, `launch`.
 
 ## Command names
 

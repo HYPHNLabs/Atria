@@ -19,6 +19,8 @@ import { fileKey, hostSlug, pathOf, sameSite } from '../urls.ts';
 import { readJson, writeJson, type Workspace } from '../workspace.ts';
 import { externallyHosted } from '../extract/clean.ts';
 import { pickBrand } from './brand.ts';
+import { googleFontsUrl, tokensCss, type Tokens } from '../look/plan.ts';
+import type { Design } from '../look/capture.ts';
 
 const TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../template');
 
@@ -30,7 +32,7 @@ const yaml = (o: Record<string, unknown>) =>
     .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
     .join('\n');
 
-export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: string; downloadUploads: boolean; log: (s: string) => void }) {
+export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: string; downloadUploads: boolean; resetTemplate?: boolean; log: (s: string) => void }) {
   const { log } = opts;
   const audit = manifest.audit;
   const ex = manifest.extraction;
@@ -44,10 +46,16 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
 
   // ---- project files from the template (generated data is rewritten each run) ----
   await mkdir(out, { recursive: true });
-  await cp(TEMPLATE, out, { recursive: true, filter: (src) => !/(^|\/)(node_modules|dist|\.astro|\.wrangler)(\/|$)/.test(src) });
+  // Template files are copied once: components refined during the look step
+  // are the customer's code and must survive rebuilds (--reset-template overwrites).
+  await cp(TEMPLATE, out, { recursive: true, force: Boolean(opts.resetTemplate), errorOnExist: false, filter: (src) => !/(^|\/)(node_modules|dist|\.astro|\.wrangler)(\/|$)/.test(src) });
   await rm(join(out, 'src/content'), { recursive: true, force: true });
+  await rm(join(out, 'src/data/sections'), { recursive: true, force: true });
+  await mkdir(join(out, 'src/data/sections'), { recursive: true });
 
   // ---- content ----
+  const tokensMode = (await readJson<Tokens>(join(ws.root, 'design', 'tokens.json')).catch(() => null))?.mode ?? 'refresh';
+  const design = await readJson<Design>(join(ws.root, 'design', 'design.json')).catch(() => null);
   const routes: Route[] = [];
   const entryIdByPath = new Map<string, string>();
   for (const e of ex.entries) {
@@ -73,6 +81,24 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
     const file = join(out, 'src/content', slugify(e.type), `${slugify(fileKey(e.path))}.md`);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, `---\n${yaml(fm)}\n---\n\n${e.markdown}\n`);
+    // Builder pages are rebuilt section by section from their layout outline.
+    if (['elementor', 'wpbakery', 'divi', 'bricks'].includes(e.playbook) && e.layout.filter((x) => x.html).length > 1) {
+      // Faithful styling: the captured style of the same section (matched by heading, else position).
+      const shots = (design?.sectionShots ?? []).filter((x) => x.page === e.path);
+      const norm = (t: string | null) => (t ?? '').toLowerCase().replace(/\W+/g, ' ').trim();
+      await writeJson(
+        join(out, 'src/data/sections', `${id}.json`),
+        e.layout
+          .filter((x) => x.html)
+          .map(({ index, role, heading, columns, images, buttons, background, bgImage, html, cols, spans }, pos) => {
+            const captured = (heading && shots.find((x) => x.style?.heading && norm(x.style.heading) === norm(heading))?.style) || shots[pos]?.style || null;
+            // Faithful keeps the old section styling; refresh keeps only what belongs to the
+            // content itself (icon sizes), and lets the new design system do the rest.
+            const style = !captured ? null : tokensMode === 'faithful' ? captured : { align: captured.align, bg: null, padY: 0, card: null, iconMax: captured.iconMax };
+            return { index, role, heading, columns, images, buttons, background, bgImage, html, cols, spans, style };
+          }),
+      );
+    }
     routes.push({ path: e.path, kind: 'entry', type: e.type, entryId: id });
   }
 
@@ -130,7 +156,17 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
   const sitemapRefs = [...(site.robotsTxt ?? '').matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => pathOf(m[1]).replace(/^\//, ''));
   const sitemapIndex = sitemapRefs.find((n) => !(n in site.sitemaps)) ?? null;
   const local = (u: string | null) => (u && sameSite(new URL(u, origin).toString(), origin) ? pathOf(new URL(u, origin).toString()) : u);
-  const brand = pickBrand(ex.brand);
+  // Design tokens: from the look step if it ran (faithful or refresh), else a refresh from the brand.
+  const tokens = await readJson<Tokens>(join(ws.root, 'design', 'tokens.json')).catch(() => null);
+  const picked = pickBrand(ex.brand);
+  const brand = tokens ? { ...picked, primary: tokens.colors.primary, ink: tokens.colors.ink, fonts: { heading: tokens.fontHeading, body: tokens.fontBody }, googleFonts: googleFontsUrl(tokens) } : picked;
+  await mkdir(join(out, 'src/styles'), { recursive: true });
+  if (tokens) await writeFile(join(out, 'src/styles/tokens.css'), tokensCss(tokens));
+  else
+    await writeFile(
+      join(out, 'src/styles/tokens.css'),
+      tokensCss({ mode: 'refresh', fontHeading: picked.fonts.heading, fontBody: picked.fonts.body, sizes: { body: 17, h1: 54, h2: 36, h3: 23 }, weights: { heading: 600, body: 400 }, lineHeight: { body: 1.65, heading: 1.12 }, tracking: { heading: -0.02 }, colors: { ink: picked.ink, muted: '#5f5f66', ground: '#ffffff', surface: '#f6f6f7', primary: picked.primary, onPrimary: '#ffffff', line: '#e7e7ea' }, radius: { button: '999px', card: '16px' }, container: 1200, sectionY: 96, gap: 32 }),
+    );
   await writeJson(join(out, 'src/data/site.json'), {
     origin,
     name: ex.site.name ?? new URL(origin).host,
@@ -158,6 +194,12 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
     .map((p) => `${p.path} ${p.finalPath} 301`);
   await writeFile(join(out, 'public/_redirects'), `# Generated by Atria from the old site's redirects\n${redirects.join('\n')}\n`);
 
+  // The logo and favicon are always needed, whatever the scope.
+  for (const u of [ex.site.logo, ex.site.favicon]) {
+    if (!u) continue;
+    const abs = new URL(u, origin).toString();
+    if (sameSite(abs, origin) && !site.uploads.includes(pathOf(abs))) site.uploads.push(pathOf(abs));
+  }
   let downloaded = 0;
   let failed = 0;
   if (opts.downloadUploads) {

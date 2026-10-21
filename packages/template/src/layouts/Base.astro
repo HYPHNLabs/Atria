@@ -9,10 +9,9 @@ import { site, headFor } from '../lib/site';
 
 const head = headFor(Astro.url.pathname);
 const lang = head?.lang ?? site.lang;
-const brandVars = `--brand-primary:${site.brand.primary};--brand-ink:${site.brand.ink};--brand-font-heading:'${site.brand.fonts.heading}';--brand-font-body:'${site.brand.fonts.body}'`;
 ---
 <!doctype html>
-<html lang={lang} style={brandVars}>
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
