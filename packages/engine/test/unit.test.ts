@@ -257,3 +257,38 @@ test('look: sections group into components; tokens per mode', () => {
   assert.equal(r.radius.button, '999px'); // cleaner system
   assert.ok(tokensCss(r).includes('--atria-primary: #c81e3c'));
 });
+
+test('audit: markupOnly keeps inline scripts (tracking IDs live there)', () => {
+  const html = '<p>We use WooCommerce</p><script>gtag("config", "G-ABC1234567")</script><p>bye</p>';
+  const m = markupOnly(html);
+  assert.ok(m.includes('G-ABC1234567'));
+  assert.ok(!m.includes('WooCommerce'));
+  assert.deepEqual(fingerprint(html, {}, [], true).analytics, ['GA4 G-ABC1234567']);
+});
+
+import { extractPopups, mergePopups } from '../src/extract/popups.ts';
+import { parseTags } from '../src/features/plan.ts';
+
+test('features: popups by provider with triggers and frequency', () => {
+  const kit = `<form class="seva-form formkit-form" action="https://app.kit.com/forms/1/subscriptions" data-sv-form="1" data-uid="abc" data-format="modal" data-options='{"settings":{"modal":{"trigger":"timer","timer":"4","show_once_every":"-1","devices":"all"}}}'><h2>Join</h2></form><script data-uid="abc" src="https://x.ck.page/abc/index.js"></script>`;
+  const [k] = extractPopups(kit, '/');
+  assert.equal(k.provider, 'Kit');
+  assert.deepEqual(k.triggers, [{ type: 'delay', seconds: 4 }]);
+  assert.equal(k.showEveryDays, 0);
+  assert.equal(k.embedScript, 'https://x.ck.page/abc/index.js');
+  const pum = `<div class="pum pum-overlay" data-popmake='{"id":7,"triggers":[{"type":"exit_intent"},{"type":"auto_open","settings":{"delay":5000}}],"cookies":[{"settings":{"expires":"30 days"}}]}'><div class="pum-title">Wait!</div><div class="pum-content">Get 10% off</div></div>`;
+  const [p] = extractPopups(pum, '/a/');
+  assert.deepEqual(p.triggers, [{ type: 'exit-intent' }, { type: 'delay', seconds: 5 }]);
+  assert.equal(p.showEveryDays, 30);
+  const el = `<div data-elementor-type="popup" data-elementor-id="9" data-elementor-settings='{"triggers":{"scrolling":"yes","scrolling_offset":60}}'><h2>Hi</h2></div>`;
+  assert.deepEqual(extractPopups(el, '/')[0].triggers, [{ type: 'scroll', percent: 60 }]);
+  assert.deepEqual(mergePopups([[k], [{ ...k, foundOn: ['/b/'] }]])[0].foundOn, ['/', '/b/']);
+});
+
+test('features: tracking tags parsed from the audit', () => {
+  assert.deepEqual(parseTags(['GA4 G-ABC1234567', 'Cloudflare Web Analytics', 'Meta Pixel']).map((t) => [t.kind, t.id, t.setsCookies]), [
+    ['ga4', 'G-ABC1234567', true],
+    ['cloudflare', null, false],
+    ['meta', null, true],
+  ]);
+});

@@ -152,6 +152,15 @@ export const Extraction = z.object({
   brand: z.object({ colors: z.array(z.string()), fonts: z.array(z.string()) }),
   warnings: z.array(z.string()),
   scope: z.object({ only: z.array(z.string()).nullable(), limit: z.number().nullable(), total: z.number() }).default({ only: null, limit: null, total: 0 }),
+  popups: z
+    .array(
+      z.object({
+        id: z.string(), provider: z.string(), format: z.string(), heading: z.string().nullable(), text: z.string().nullable(), formAction: z.string().nullable(),
+        triggers: z.array(z.object({ type: z.string(), seconds: z.number().optional(), percent: z.number().optional(), selector: z.string().optional() })),
+        showEveryDays: z.number().nullable(), devices: z.string().nullable(), embedScript: z.string().nullable(), foundOn: z.array(z.string()),
+      }),
+    )
+    .default([]),
   wxr: z.record(z.string(), z.unknown()).nullable().default(null),
 });
 export type Extraction = z.infer<typeof Extraction>;

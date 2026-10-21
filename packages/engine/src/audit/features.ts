@@ -143,11 +143,13 @@ export type Detected = {
  */
 export function markupOnly(html: string): string {
   const keep: string[] = [];
+  // Scripts and styles are swapped for placeholder *tags* (text placeholders
+  // would be removed with the visible text) and restored afterwards.
   const stripped = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, (m) => {
     keep.push(m);
-    return `\u0000${keep.length - 1}\u0000`;
+    return `<atria-keep data-i="${keep.length - 1}"></atria-keep>`;
   });
-  return stripped.replace(/>[^<]+</g, '><').replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
+  return stripped.replace(/>[^<]+</g, '><').replace(/<atria-keep data-i="(\d+)"><\/atria-keep>/g, (_, i) => keep[Number(i)]);
 }
 
 export function detectFeatures(pages: { path: string; html: string }[], plugins: string[], namespaces: string[]): Detected[] {

@@ -5,7 +5,7 @@ const siteForms = site.forms.filter((f) => f.placement === 'site');
 const items = site.menus.footer ?? site.menus.primary ?? [];
 const year = new Date().getFullYear();
 ---
-<footer class="mt-24 border-t border-line bg-surface">
+<footer data-pagefind-ignore class="mt-24 border-t border-line bg-surface">
   {siteForms.length > 0 && (
     <div class="mx-auto max-w-6xl px-4 sm:px-6 pt-12">
       {siteForms.map((f) => <Form id={f.id} />)}

@@ -36,6 +36,7 @@ function usage(code = 1): never {
                                       read the live design, plan components, write tokens
   look-compare <url> --candidate <new-site-url> [--only /a/]
                                       screenshot rebuilt sections next to the originals
+  features <url> [--md]               plan forms, popups, search, analytics/consent (reads features-decisions.json)
   seo-decide <url>                    turn "fix" decisions (seo-decisions.json) into verification allowlist rules
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
@@ -192,6 +193,22 @@ async function doLookCompare() {
   console.log(md);
 }
 
+async function doFeatures() {
+  const { buildFeaturePlan } = await import('./features/plan.ts');
+  const { featuresMarkdown } = await import('./report/features-md.ts');
+  if (!manifest.audit || !manifest.extraction) throw new Error(`Run atria audit and atria extract for ${origin} first.`);
+  const plan = await buildFeaturePlan(manifest.audit, manifest.extraction, ws);
+  await writeFile(join(ws.root, 'features.json'), JSON.stringify(plan, null, 2));
+  const md = featuresMarkdown(new URL(manifest.origin).host, plan);
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'features.md'), md);
+  await writeFile(join(ws.reportsDir, 'features.html'), markdownHtml(`Features — ${new URL(manifest.origin).host}`, md));
+  if (flag('md')) return void process.stdout.write(md);
+  console.log(`Forms ${plan.forms.length} · popups ${plan.popups.length} · search ${plan.search.enabled ? 'on' : 'off'} · tags ${plan.analytics.tags.length} (consent ${plan.analytics.consent}) · ${plan.open.length} open questions`);
+  for (const o of plan.open) console.log(`  [needs input] ${o}`);
+  console.log(`Report: ${join(ws.reportsDir, 'features.md')} · plan: ${join(ws.root, 'features.json')}`);
+}
+
 async function doSeoDecide() {
   // Apply .atria/<host>/seo-decisions.json: every "fix" becomes an allowlist rule with its reason.
   const { rulesFor, writeAllowlist } = await import('./seo/decisions.ts');
@@ -247,6 +264,9 @@ switch (command) {
     break;
   case 'look-compare':
     await doLookCompare();
+    break;
+  case 'features':
+    await doFeatures();
     break;
   case 'seo-decide':
     await doSeoDecide();

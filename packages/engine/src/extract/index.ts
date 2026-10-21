@@ -14,6 +14,7 @@ import type { Workspace } from '../workspace.ts';
 import { cleanContent, extractForms, externallyHosted, hasRawShortcodes } from './clean.ts';
 import { extractBrand, extractMenus } from './site.ts';
 import { outline, playbookFor } from './layout.ts';
+import { extractPopups, mergePopups } from './popups.ts';
 import { elementorWidgets, readWxr, wxrSummary } from './wxr.ts';
 import { detectFeatures } from '../audit/features.ts';
 import { contentHtml } from '../audit/sample.ts';
@@ -166,9 +167,10 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
         const href = $(`a[rel~="${k}"], link[rel~="${k}"]`).first().attr('href');
         return href && sameSite(new URL(href, t.url).toString(), origin) ? pathOf(new URL(href, t.url).toString()) : null;
       };
+      const popups = extractPopups(r.body, t.path);
       const mainHtml = $.html(scope.children());
       const pageBuilders = detectFeatures([{ path: t.path, html: contentHtml(r.body) }], [], []).filter((f) => f.category === 'builder').map((f) => f.name);
-      return { t, html: r.body, mainHtml, pageBuilders, prev: rel('prev'), next: rel('next') };
+      return { t, html: r.body, mainHtml, pageBuilders, popups, prev: rel('prev'), next: rel('next') };
     }),
   );
   const forms = [...formsBySig.values()].map((f, i) => ({ ...f, id: `form-${i + 1}` }));
@@ -310,6 +312,7 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
     brand,
     warnings,
     scope: { only: opts.only ?? null, limit: opts.limit ?? null, total },
+    popups: mergePopups(pages.map((p) => p?.popups ?? [])),
     wxr: wxr ? (wxrSummary(wxr) as Record<string, unknown>) : null,
   };
 

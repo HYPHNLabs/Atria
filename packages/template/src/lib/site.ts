@@ -35,6 +35,11 @@ export const site = siteJson as unknown as {
   sitemaps: Record<string, { loc: string; lastmod: string | null; images: string[] }[]>;
   sitemapIndex: string | null;
   feedTypes: string[];
+  features?: {
+    popups: { id: string; provider: string; format: string; heading: string | null; text: string | null; formAction: string | null; triggers: { type: string; seconds?: number; percent?: number; selector?: string }[]; showEveryDays: number | null; embedScript: string | null; strategy: 'keep-script' | 'rebuild' | 'drop' }[];
+    search: { enabled: boolean };
+    analytics: { tags: { kind: string; id: string | null; setsCookies: boolean }[]; consent: 'banner' | 'none' | 'undecided' };
+  };
 };
 
 export const heads = headsJson as unknown as Record<string, Head>;

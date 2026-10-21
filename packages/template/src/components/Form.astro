@@ -14,6 +14,7 @@ const turnstile = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
   <form method={form.method || 'post'} action={action} class="not-prose my-8 rounded-2xl border border-line bg-surface p-6 sm:p-8 grid gap-4 max-w-xl" data-atria-form={form.id}>
     {form.hidden.map((h) => <input type="hidden" name={h.name} value={h.value} />)}
     {!form.external && <input type="hidden" name="_atria_return" value={Astro.url.pathname} />}
+    {!form.external && <div aria-hidden="true" style="position:absolute;left:-9999px"><label>Leave empty<input type="text" name="_atria_hp" tabindex="-1" autocomplete="off" /></label></div>}
     {form.fields.map((f, i) => {
       const id = `${form.id}-${i}`;
       const label = f.label ?? f.name.replace(/[-_]/g, ' ');

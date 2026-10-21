@@ -21,6 +21,7 @@ import { externallyHosted } from '../extract/clean.ts';
 import { pickBrand } from './brand.ts';
 import { googleFontsUrl, tokensCss, type Tokens } from '../look/plan.ts';
 import type { Design } from '../look/capture.ts';
+import type { FeaturePlan } from '../features/plan.ts';
 
 const TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../template');
 
@@ -150,6 +151,10 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
     heads[r.path] = { title: s.title, description: s.description, robots: s.robots, canonical: s.canonical, og: s.og, twitter: s.twitter, hreflang: s.hreflang, jsonLd: s.jsonLd, h1: s.h1[0] ?? null, lang: s.lang };
   }
 
+  // ---- features plan (forms, popups, search, analytics); see /atria:features ----
+  const features = await readJson<FeaturePlan>(join(ws.root, 'features.json')).catch(() => null);
+  const formRoutes = Object.fromEntries((features?.forms ?? []).filter((f) => f.handling === 'worker' && f.destination).map((f) => [f.id, f.destination!]));
+
   // ---- site data ----
   const paths = audit.inventory.map((i) => i.path).filter((p) => p !== '/');
   const trailingSlash = paths.length && paths.every((p) => p.endsWith('/')) ? 'always' : paths.every((p) => !p.endsWith('/')) ? 'never' : 'ignore';
@@ -171,7 +176,8 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
     origin,
     name: ex.site.name ?? new URL(origin).host,
     tagline: ex.site.tagline,
-    lang: (ex.site.language ?? 'en').split('-')[0],
+    // Full language tag (en-US): pages and search must agree, or search indexes split by language.
+    lang: ex.site.language ?? 'en',
     logo: local(ex.site.logo),
     favicon: local(ex.site.favicon),
     trailingSlash,
@@ -183,6 +189,9 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
     sitemaps: site.sitemaps,
     sitemapIndex,
     feedTypes: site.feeds['/feed/'] === 200 ? ['post'] : [],
+    features: features
+      ? { popups: features.popups, search: { enabled: features.search.enabled }, analytics: { tags: features.analytics.tags, consent: features.analytics.consent === 'banner' ? 'banner' : 'none' } }
+      : { popups: [], search: { enabled: false }, analytics: { tags: [], consent: 'none' } },
   });
   await writeJson(join(out, 'src/data/heads.json'), heads);
 
@@ -236,8 +245,13 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
           binding: 'ASSETS',
           not_found_handling: '404-page',
           html_handling: trailingSlash === 'always' ? 'auto-trailing-slash' : 'drop-trailing-slash',
-          run_worker_first: ['/api/*', '/feed', '/feed/', '/comments/feed/'],
+          // "/" goes through the Worker only to redirect old ?s= search links.
+          run_worker_first: ['/api/*', '/feed', '/feed/', '/comments/feed/', ...(features?.search.enabled ? ['/'] : [])],
         },
+        vars: { FORM_ROUTES: JSON.stringify(formRoutes), ...(features?.delivery.from ? { FORM_FROM: features.delivery.from } : {}) },
+        ...(features?.delivery.service === 'email-routing' && Object.keys(formRoutes).length
+          ? { send_email: [{ name: 'SEND_EMAIL', allowed_destination_addresses: [...new Set(Object.values(formRoutes))] }] }
+          : {}),
         observability: { enabled: true },
       },
       null,
