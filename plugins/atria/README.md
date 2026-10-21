@@ -6,9 +6,17 @@ Audit a WordPress site for migration to Astro on Cloudflare, then migrate it ste
 |---|---|
 | `/atria:audit <site>` | Read-only audit of 5–15 sample pages. Covers what's there, what's at risk, the readiness checklist and the migration plan, then asks: stop or continue. |
 | `/atria:readiness <site>` | Walks the checklist (GitHub, Cloudflare, DNS, WordPress access, forms, popups, consent…), recording answers or parking items. |
+| `/atria:seo <site>` | Freezes the search footprint (every URL's title, description, canonical, robots, OG, hreflang, schema; redirects; sitemaps; robots.txt; feeds; 404s), plans redirects (plus a redirect-plugin export and Search Console URLs), and walks through preserve-or-fix decisions. Fixes become verification rules with reasons. |
 | `/atria:extract <site>` | Extracts content with a playbook per builder (WPBakery, Elementor, Divi/Bricks, block theme, classic), plus a layout outline of every page. Runs a sample first; the whole site only with your approval. Accepts a WXR export (`--wxr`). |
 
-Coming next: `seo`, `look`, `features`, `deploy`, `verify`, `launch`.
+Coming next: `look`, `features`, `deploy`, `verify`, `launch`.
+
+## Command names
+
+Every step has one action name: audit, readiness, extract, seo, look, features, deploy, verify, launch.
+
+- **Claude Code:** `/atria:<action>`, e.g. `/atria:seo`. Claude Code always prefixes plugin skills with the plugin name and a colon, so this format is required.
+- **Codex / ChatGPT:** mention `@atria` and then say the action, or use `$atria-<action>`.
 
 ## Try it locally
 

@@ -67,7 +67,7 @@ export function pickScreenshotPaths(audit: Audit, perType = 3): string[] {
   return [...new Set(out)];
 }
 
-export async function runBaseline(audit: Audit, ws: Workspace, opts: { screenshots: boolean; log: (s: string) => void; manifest?: Manifest }) {
+export async function runBaseline(audit: Audit, ws: Workspace, opts: { screenshots: boolean; log: (s: string) => void; manifest?: Manifest; limit?: number; only?: string[] }) {
   const { log } = opts;
   const origin = audit.origin;
   const pagesDir = join(ws.baselineDir, 'pages');
@@ -75,7 +75,17 @@ export async function runBaseline(audit: Audit, ws: Workspace, opts: { screensho
 
   // Every inventoried URL, plus the paths WordPress serves that sitemaps omit.
   const extra = ['/feed/', '/page/2/'];
-  const targets = [...audit.inventory.map((i) => ({ url: i.url, type: i.type })), ...extra.map((p) => ({ url: origin + p, type: 'extra' }))];
+  // Scoped runs (sample first): named paths, or the audit sample then a spread of types.
+  let inventory = audit.inventory;
+  if (opts.only?.length) {
+    const want = new Set(opts.only.map((p) => pathOf(new URL(p, origin).toString())));
+    inventory = inventory.filter((i) => want.has(i.path));
+  } else if (opts.limit && opts.limit < inventory.length) {
+    const sampled = audit.inventory.filter((i) => audit.sample.some((s) => s.path === i.path));
+    inventory = [...sampled, ...audit.inventory.filter((i) => !sampled.includes(i))].slice(0, opts.limit);
+  }
+  const scoped = inventory.length < audit.inventory.length;
+  const targets = [...inventory.map((i) => ({ url: i.url, type: i.type })), ...(scoped ? [] : extra.map((p) => ({ url: origin + p, type: 'extra' })))];
   log(`Capturing ${targets.length} URLs`);
   let done = 0;
   const pages = await Promise.all(
@@ -102,7 +112,7 @@ export async function runBaseline(audit: Audit, ws: Workspace, opts: { screensho
   for (const l of discovered) seen.add(norm(l));
   if (discovered.length) log(`Following ${discovered.length} internal links missing from sitemaps`);
   await Promise.all(
-    discovered.slice(0, 500).map(async (l) => {
+    discovered.slice(0, scoped ? 0 : 500).map(async (l) => {
       const page = await capturePage(origin + l, origin, 'crawl');
       pages.push(page);
       await writeJson(join(pagesDir, `${fileKey(page.path)}.json`), page);

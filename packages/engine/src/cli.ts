@@ -7,6 +7,7 @@
 //   verify    compare a candidate site against the baseline and score it
 //   run       audit + extract + baseline
 import { writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runAudit } from './audit/index.ts';
 import { markdownHtml } from './report/html.ts';
@@ -29,6 +30,9 @@ function usage(code = 1): never {
   audit <url> [--md|--json]           sample-based audit: features, readiness, plan → reports/audit.{md,html,json}
   extract <url> [--limit n | --only /a/,/b/] [--wxr export.xml] [--md]
                                       content, layout outline, media, menus, forms → manifest
+  seo <url> [--limit n | --only /a/,/b/] [--redirects plugin.csv] [--gsc pages.csv] [--screenshots] [--md]
+                                      freeze the search footprint and plan redirects/issues
+  seo-decide <url>                    turn "fix" decisions (seo-decisions.json) into verification allowlist rules
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
           [--allowlist <file>] [--tier refresh|lift]
@@ -98,13 +102,51 @@ async function doBuild() {
   console.log(`Next: cd ${r.out} && pnpm install && pnpm build && pnpm preview, then atria verify ${origin} --candidate http://localhost:8787`);
 }
 
+async function doSeo() {
+  const { runBaseline } = await import('./baseline/index.ts');
+  const { buildSeoPlan } = await import('./seo/plan.ts');
+  const { seoMarkdown } = await import('./report/seo-md.ts');
+  if (!manifest.audit) await doAudit();
+  const only = flag('only')?.split(',').map((x) => x.trim()).filter(Boolean);
+  const limit = flag('limit') ? Number(flag('limit')) : undefined;
+  // Freeze: per-URL SEO fields, redirect chains, sitemaps, robots, feeds, 404s.
+  // Screenshots are optional here (the look and verify steps use them).
+  const summary = await runBaseline(manifest.audit!, ws, { screenshots: flag('screenshots') !== undefined, log, manifest, limit, only });
+  const plan = await buildSeoPlan(manifest.audit!, ws, { redirectsCsv: flag('redirects'), searchConsoleCsv: flag('gsc'), scoped: Boolean(only?.length || limit) });
+  await writeFile(join(ws.root, 'seo.json'), JSON.stringify(plan, null, 2));
+  const md = seoMarkdown(plan);
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'seo.md'), md);
+  await writeFile(join(ws.reportsDir, 'seo.html'), markdownHtml(`SEO freeze — ${new URL(manifest.origin).host}`, md));
+  if (flag('md')) return void process.stdout.write(md);
+  console.log(`\nFroze ${summary.pages} URLs · ${plan.redirects.length} redirects · ${plan.sitemaps.length} sitemaps · ${plan.issues.length} issues to decide`);
+  console.log(`Report: ${join(ws.reportsDir, 'seo.md')} (+ .html) · plan: ${join(ws.root, 'seo.json')}`);
+}
+
+async function doSeoDecide() {
+  // Apply .atria/<host>/seo-decisions.json: every "fix" becomes an allowlist rule with its reason.
+  const { rulesFor, writeAllowlist } = await import('./seo/decisions.ts');
+  const { readJson } = await import('./workspace.ts');
+  const plan = await readJson<import('./seo/plan.ts').SeoPlan>(join(ws.root, 'seo.json')).catch(() => {
+    throw new Error(`No SEO freeze for ${origin}. Run: atria seo ${origin}`);
+  });
+  const decisions = await readJson<import('./seo/decisions.ts').Decisions>(join(ws.root, 'seo-decisions.json')).catch(() => {
+    throw new Error(`No decisions file at ${join(ws.root, 'seo-decisions.json')}`);
+  });
+  const rules = rulesFor(plan, decisions);
+  const total = await writeAllowlist(join(ws.root, 'allowlist.json'), rules);
+  const fixes = Object.values(decisions.issues).filter((d) => d.choice === 'fix').length;
+  console.log(`${fixes} fixes → ${rules.length} allowlist rules (${total} total) in ${join(ws.root, 'allowlist.json')}`);
+}
+
 async function doVerify() {
   const { runVerify } = await import('./verify/index.ts');
   const candidate = flag('candidate');
   if (!candidate) usage();
   const result = await runVerify(ws, manifest, {
     candidate: originOf(candidate),
-    allowlistFile: flag('allowlist'),
+    // The site's own allowlist (SEO fixes and other approved changes) applies by default.
+    allowlistFile: flag('allowlist') ?? (existsSync(join(ws.root, 'allowlist.json')) ? join(ws.root, 'allowlist.json') : undefined),
     tier: (flag('tier') as 'refresh' | 'lift') ?? 'refresh',
     screenshots: flag('no-screenshots') === undefined,
     log,
@@ -127,6 +169,12 @@ switch (command) {
     break;
   case 'build':
     await doBuild();
+    break;
+  case 'seo':
+    await doSeo();
+    break;
+  case 'seo-decide':
+    await doSeoDecide();
     break;
   case 'verify':
     await doVerify();

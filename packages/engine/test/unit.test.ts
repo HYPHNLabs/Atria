@@ -188,3 +188,43 @@ test('extract: WXR export — drafts, Elementor data, SEO fields', async () => {
   assert.deepEqual(elementorWidgets(w.items[0].meta._elementor_data), { heading: 2, form: 1 });
   assert.deepEqual(w.items[1].terms, { category: ['News'] });
 });
+
+import { mkdtemp, mkdir as mkdirp, writeFile as wf } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join as pjoin } from 'node:path';
+import { parseCsv, parseRedirectCsv, parseSearchConsoleCsv, buildSeoPlan } from '../src/seo/plan.ts';
+import { rulesFor } from '../src/seo/decisions.ts';
+import { workspaceFor } from '../src/workspace.ts';
+
+test('seo: CSV readers for redirect plugins and Search Console', () => {
+  assert.deepEqual(parseCsv('a,"b,c",d\n"x ""q""",y,z\n'), [['a', 'b,c', 'd'], ['x "q"', 'y', 'z']]);
+  const r = parseRedirectCsv('source,target,regex,code\n/old/,/new/,0,301\n/re.*,/x/,1,301\nhttps://a.co/p/,https://other.com/,0,302\n', 'https://a.co');
+  assert.deepEqual(r, [
+    { from: '/old/', to: '/new/', status: 301, source: 'plugin' },
+    { from: '/p/', to: 'https://other.com/', status: 302, source: 'plugin' },
+  ]);
+  const g = parseSearchConsoleCsv('Top pages,Clicks,Impressions\nhttps://a.co/x/,"1,204",9\nhttps://b.co/y/,5,1\n', 'https://a.co');
+  assert.deepEqual(g, [{ path: '/x/', clicks: 1204 }]);
+});
+
+test('seo: plan finds issues; fixes become allowlist rules', async () => {
+  const home = await mkdtemp(pjoin(tmpdir(), 'atria-seo-'));
+  const ws = workspaceFor('https://a.co', home);
+  await mkdirp(pjoin(ws.baselineDir, 'pages'), { recursive: true });
+  const snap = (title: string, extra: Partial<Record<string, unknown>> = {}) => ({ title, description: null, robots: null, canonical: null, og: {}, twitter: {}, hreflang: [], jsonLd: [], schemaTypes: [], h1: ['A', 'B'], headings: [], links: [], navLinks: ['/gone/'], images: [], text: '', words: 0, forms: 0, lang: 'en', ...extra });
+  const page = (path: string, status: number, chain: { url: string; status: number }[], s: unknown) => ({ path, url: 'https://a.co' + path, type: 'page', status, finalPath: path, chain, xRobotsTag: null, contentType: 'text/html', snapshot: s, capturedAt: '' });
+  await wf(pjoin(ws.baselineDir, 'pages', 'a.json'), JSON.stringify(page('/a/', 200, [{ url: 'https://a.co/a/', status: 200 }], snap('Same'))));
+  await wf(pjoin(ws.baselineDir, 'pages', 'b.json'), JSON.stringify(page('/b/', 200, [{ url: 'https://a.co/b/', status: 200 }], snap('Same'))));
+  await wf(pjoin(ws.baselineDir, 'pages', 'old.json'), JSON.stringify({ ...page('/old/', 200, [{ url: 'https://a.co/old/', status: 301 }, { url: 'https://a.co/a/', status: 200 }], null), finalPath: '/a/' }));
+  await wf(pjoin(ws.baselineDir, 'pages', 'gone.json'), JSON.stringify(page('/gone/', 404, [{ url: 'https://a.co/gone/', status: 404 }], null)));
+  await wf(pjoin(ws.baselineDir, 'site.json'), JSON.stringify({ origin: 'https://a.co', capturedAt: '2026-10-21T00:00:00Z', robotsTxt: 'User-agent: *\nDisallow:\nSitemap: https://a.co/sitemap_index.xml', sitemaps: { 'page-sitemap.xml': [{ loc: '/a/' }] }, feeds: {}, notFound: { path: '/x/', status: 200, finalPath: '/' }, uploads: [], screenshotPaths: [], widths: [] }));
+  const audit = { origin: 'https://a.co', host: { httpsRedirect: true, wwwBehaviour: 'ok', trailingSlash: 'redirects-to-slash' } } as never;
+  const plan = await buildSeoPlan(audit, ws, { scoped: false });
+  const ids = plan.issues.map((i) => i.id);
+  for (const id of ['duplicate-titles', 'missing-description', 'missing-canonical', 'multiple-h1', 'broken-links', 'soft-404']) assert.ok(ids.includes(id), id);
+  assert.deepEqual(plan.redirects, [{ from: '/old/', to: '/a/', status: 301, source: 'site' }]);
+  assert.equal(plan.sitemapIndex, 'sitemap_index.xml');
+  assert.deepEqual(plan.urls.map((u) => u.action), ['keep', 'keep', 'gone', 'redirect']);
+  const rules = rulesFor(plan, { decidedAt: '', issues: { 'duplicate-titles': { choice: 'fix', reason: 'Distinct titles' }, 'multiple-h1': { choice: 'preserve' } } });
+  assert.deepEqual(rules, [{ id: 'seo-fix-duplicate-titles', path: ['/a/', '/b/'], kind: ['title', 'og'], reason: 'Distinct titles' }]);
+});
