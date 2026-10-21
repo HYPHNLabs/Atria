@@ -10,8 +10,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test test/unit.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:it": "ATRIA_IT=1 node --test test/verify-regressions.test.ts"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

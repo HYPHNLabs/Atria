@@ -85,7 +85,8 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
     );
     const num = (v: unknown) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : null);
     for (const m of rawMedia) mediaById.set(m.id, m.source_url);
-    media = rawMedia.map((m) => ({
+    // Builders store oEmbeds (YouTube, Flickr…) as media items; only local files move.
+    media = rawMedia.filter((m) => sameSite(m.source_url, origin)).map((m) => ({
       url: m.source_url,
       path: pathOf(m.source_url),
       alt: m.alt_text || null,

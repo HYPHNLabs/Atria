@@ -41,7 +41,10 @@ export function mainContent($: cheerio.CheerioAPI) {
   return $('body');
 }
 
-export function snapshotHtml(html: string, pageUrl: string, origin: string): PageSnapshot {
+/** `origin` may list several hosts that count as this site (e.g. staging and production). */
+export function snapshotHtml(html: string, pageUrl: string, origin: string | string[]): PageSnapshot {
+  const origins = ([] as string[]).concat(origin);
+  const internalUrl = (u: string) => origins.some((o) => sameSite(u, o));
   const $ = cheerio.load(html);
   const head = $('head');
   const meta = (key: string) => head.find(`meta[name="${key}"], meta[property="${key}"]`).first().attr('content') ?? null;
@@ -76,7 +79,7 @@ export function snapshotHtml(html: string, pageUrl: string, origin: string): Pag
           .map((_, el) => $(el).attr('href') ?? '')
           .get()
           .filter((h) => h && !/^(#|mailto:|tel:|javascript:)/i.test(h))
-          .filter((h) => sameSite(new URL(h, pageUrl).toString(), origin))
+          .filter((h) => internalUrl(new URL(h, pageUrl).toString()))
           .map((h) => pathOf(new URL(h, pageUrl).toString())),
       ),
     ].sort();

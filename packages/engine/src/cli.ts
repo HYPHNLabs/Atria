@@ -69,7 +69,7 @@ async function doExtract() {
 async function doBaseline() {
   const { runBaseline } = await import('./baseline/index.ts');
   if (!manifest.audit) await doAudit();
-  const summary = await runBaseline(manifest.audit!, ws, { screenshots: flag('no-screenshots') === undefined, log });
+  const summary = await runBaseline(manifest.audit!, ws, { screenshots: flag("no-screenshots") === undefined, log, manifest });
   console.log(`\nBaseline: ${summary.pages} pages, ${summary.screenshots} screenshots → ${ws.baselineDir}`);
 }
 
