@@ -4,6 +4,7 @@
 //   audit     inventory the site and score how it can be migrated
 //   extract   pull content, media, menus and forms into the manifest
 //   baseline  freeze SEO fields and screenshots of every URL (before changes)
+//   deploy    preflight checks and steps for a staging deploy
 //   verify    compare a candidate site against the baseline and score it
 //   run       audit + extract + baseline
 import { writeFile, mkdir } from 'node:fs/promises';
@@ -38,6 +39,8 @@ function usage(code = 1): never {
                                       screenshot rebuilt sections next to the originals
   features <url> [--md]               plan forms, popups, search, analytics/consent (reads features-decisions.json)
   seo-decide <url>                    turn "fix" decisions (seo-decisions.json) into verification allowlist rules
+  deploy <url> [--site <dir>] [--offline] [--md|--json]
+                                      preflight for a Cloudflare staging deploy (creates nothing)
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
           [--allowlist <file>] [--tier refresh|lift]
@@ -225,6 +228,22 @@ async function doSeoDecide() {
   console.log(`${fixes} fixes → ${rules.length} allowlist rules (${total} total) in ${join(ws.root, 'allowlist.json')}`);
 }
 
+async function doDeploy() {
+  // Preflight only: checks and the steps to staging. Nothing is created or published here.
+  const { deployCheck, readDeploySettings } = await import('./deploy/index.ts');
+  const { deployMarkdown } = await import('./report/deploy-md.ts');
+  const check = await deployCheck(ws, { site: flag('site'), online: flag('offline') === undefined });
+  const md = deployMarkdown(new URL(manifest.origin).host, check, await readDeploySettings(ws));
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'deploy.md'), md);
+  await writeFile(join(ws.reportsDir, 'deploy.html'), markdownHtml(`Deploy — ${new URL(manifest.origin).host}`, md));
+  if (flag('json')) return void console.log(JSON.stringify(check, null, 2));
+  if (flag('md')) return void process.stdout.write(md);
+  for (const c of check.checks) console.log(`${{ ok: '✓', todo: '·', blocker: '✗', info: 'i' }[c.status]} ${c.label}: ${c.detail}${c.fix && c.status !== 'ok' ? `  → ${c.fix}` : ''}`);
+  console.log(`\n${check.ready ? 'Ready for a staging deploy.' : 'Not ready yet.'} Report: ${join(ws.reportsDir, 'deploy.md')}`);
+  if (check.checks.some((c) => c.status === 'blocker')) process.exitCode = 1;
+}
+
 async function doVerify() {
   const { runVerify } = await import('./verify/index.ts');
   const candidate = flag('candidate');
@@ -270,6 +289,9 @@ switch (command) {
     break;
   case 'seo-decide':
     await doSeoDecide();
+    break;
+  case 'deploy':
+    await doDeploy();
     break;
   case 'verify':
     await doVerify();

@@ -22,6 +22,7 @@ interface Env {
   SEND_EMAIL?: { send: (m: EmailMessage) => Promise<void> };
   RESEND_API_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  STAGING?: string; // "1" on the staging environment: keep it out of search engines
 }
 
 const rss = async (env: Env, req: Request, asset: string) => {
@@ -85,17 +86,32 @@ async function handleForm(req: Request, env: Env, id: string): Promise<Response>
   return done(sent.ok ? 'sent' : 'error');
 }
 
+/** Staging copies must never compete with the live site in Google. */
+function noindex(res: Response): Response {
+  const out = new Response(res.body, res);
+  out.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return out;
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    const form = url.pathname.match(/^\/api\/forms\/([\w-]+)\/?$/);
-    if (form) {
-      if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });
-      return handleForm(req, env, form[1]);
+    if (env.STAGING === '1') {
+      if (new URL(req.url).pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain', 'X-Robots-Tag': 'noindex' } });
+      return noindex(await route(req, env));
     }
-    if (url.pathname === '/' && url.searchParams.has('s')) return Response.redirect(new URL(`/search/?q=${encodeURIComponent(url.searchParams.get('s') ?? '')}`, url).toString(), 301);
-    if (url.pathname === '/feed/' || url.pathname === '/feed') return rss(env, req, '/feed.xml');
-    if (url.pathname === '/comments/feed/') return new Response(EMPTY_RSS(url.origin), { headers: { 'content-type': 'application/rss+xml; charset=utf-8' } });
-    return env.ASSETS.fetch(req);
+    return route(req, env);
   },
 };
+
+async function route(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const form = url.pathname.match(/^\/api\/forms\/([\w-]+)\/?$/);
+  if (form) {
+    if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });
+    return handleForm(req, env, form[1]);
+  }
+  if (url.pathname === '/' && url.searchParams.has('s')) return Response.redirect(new URL(`/search/?q=${encodeURIComponent(url.searchParams.get('s') ?? '')}`, url).toString(), 301);
+  if (url.pathname === '/feed/' || url.pathname === '/feed') return rss(env, req, '/feed.xml');
+  if (url.pathname === '/comments/feed/') return new Response(EMPTY_RSS(url.origin), { headers: { 'content-type': 'application/rss+xml; charset=utf-8' } });
+  return env.ASSETS.fetch(req);
+}

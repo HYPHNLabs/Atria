@@ -22,6 +22,7 @@ import { pickBrand } from './brand.ts';
 import { googleFontsUrl, tokensCss, type Tokens } from '../look/plan.ts';
 import type { Design } from '../look/capture.ts';
 import type { FeaturePlan } from '../features/plan.ts';
+import { readDeploySettings } from '../deploy/index.ts';
 
 const TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../template');
 
@@ -50,6 +51,9 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
   // Template files are copied once: components refined during the look step
   // are the customer's code and must survive rebuilds (--reset-template overwrites).
   await cp(TEMPLATE, out, { recursive: true, force: Boolean(opts.resetTemplate), errorOnExist: false, filter: (src) => !/(^|\/)(node_modules|dist|\.astro|\.wrangler)(\/|$)/.test(src) });
+  // The Worker and .gitignore are Atria's plumbing (staging noindex, secrets kept
+  // out of git), not the customer's design, so they always follow the template.
+  for (const f of ['worker/index.ts', '.gitignore']) await cp(join(TEMPLATE, f), join(out, f), { force: true });
   await rm(join(out, 'src/content'), { recursive: true, force: true });
   await rm(join(out, 'src/data/sections'), { recursive: true, force: true });
   await mkdir(join(out, 'src/data/sections'), { recursive: true });
@@ -230,7 +234,9 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
     if (failed) log(`  ${failed} uploads could not be fetched (already broken on the old site?)`);
   }
 
-  // ---- Cloudflare config ----
+  // ---- Cloudflare config (staging domain and public Turnstile key from /atria:deploy) ----
+  const deploy = await readDeploySettings(ws);
+  if (deploy.turnstileSiteKey) await writeFile(join(out, '.env.production'), `PUBLIC_TURNSTILE_SITE_KEY=${deploy.turnstileSiteKey}\n`);
   const name = `atria-${hostSlug(origin).replace(/\./g, '-')}`.slice(0, 60);
   await writeFile(
     join(out, 'wrangler.jsonc'),
@@ -253,6 +259,19 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
           ? { send_email: [{ name: 'SEND_EMAIL', allowed_destination_addresses: [...new Set(Object.values(formRoutes))] }] }
           : {}),
         observability: { enabled: true },
+        // Staging: same site, every request through the Worker so it can add
+        // X-Robots-Tag: noindex and a blocking robots.txt.
+        env: {
+          staging: {
+            name: `${name}-staging`,
+            ...(deploy.stagingDomain ? { routes: [{ pattern: deploy.stagingDomain, custom_domain: true }], workers_dev: false } : {}),
+            vars: { FORM_ROUTES: JSON.stringify(formRoutes), STAGING: '1', ...(features?.delivery.from ? { FORM_FROM: features.delivery.from } : {}) },
+            assets: { directory: './dist', binding: 'ASSETS', not_found_handling: '404-page', html_handling: trailingSlash === 'always' ? 'auto-trailing-slash' : 'drop-trailing-slash', run_worker_first: true },
+            ...(features?.delivery.service === 'email-routing' && Object.keys(formRoutes).length
+              ? { send_email: [{ name: 'SEND_EMAIL', allowed_destination_addresses: [...new Set(Object.values(formRoutes))] }] }
+              : {}),
+          },
+        },
       },
       null,
       2,
