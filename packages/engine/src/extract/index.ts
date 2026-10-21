@@ -116,12 +116,24 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
       }
       const $ = cheerio.load(r.body);
       const scope = mainContent($);
-      for (const f of extractForms($, scope, t.path)) {
+      // Forms outside the content area (footer blocks, popups) belong to the whole site.
+      const outside = $('body').clone();
+      outside.find('article, main, [role=main], .entry-content, .post-content').remove();
+      const siteForms = extractForms($, outside, t.path, 'site');
+      const found = [...extractForms($, scope, t.path), ...siteForms];
+      for (const f of found) {
         const existing = formsBySig.get(f.id);
-        if (existing) existing.foundOn.push(t.path);
-        else formsBySig.set(f.id, f);
+        if (!existing) formsBySig.set(f.id, f);
+        else {
+          if (!existing.foundOn.includes(t.path)) existing.foundOn.push(t.path);
+          if (f.placement === 'site') existing.placement = 'site';
+        }
       }
-      return { t, html: r.body, mainHtml: $.html(scope.children()) };
+      const rel = (k: string) => {
+        const href = $(`a[rel~="${k}"], link[rel~="${k}"]`).first().attr('href');
+        return href && sameSite(new URL(href, t.url).toString(), origin) ? pathOf(new URL(href, t.url).toString()) : null;
+      };
+      return { t, html: r.body, mainHtml: $.html(scope.children()), prev: rel('prev'), next: rel('next') };
     }),
   );
   const forms = [...formsBySig.values()].map((f, i) => ({ ...f, id: `form-${i + 1}` }));
@@ -165,6 +177,9 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
       template: item?.template || null,
       parent: item?.parent ? String(item.parent) : null,
       order: item?.menu_order ?? null,
+      // Paged archives also use rel=prev/next; only keep entry-to-entry links.
+      prev: t.type !== 'page' && p.prev && !/\/page\/\d+/.test(p.prev) ? p.prev : null,
+      next: t.type !== 'page' && p.next && !/\/page\/\d+/.test(p.next) ? p.next : null,
       html: cleaned.html,
       markdown: cleaned.markdown,
       builder,

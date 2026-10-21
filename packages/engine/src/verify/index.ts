@@ -57,6 +57,7 @@ export async function runVerify(ws: Workspace, manifest: Manifest, opts: VerifyO
   await mkdir(outDir, { recursive: true });
   log(`Verifying ${candidate} against the ${production} baseline (${baseline.length} URLs, tier ${tier})`);
 
+  const brokenOnOld = new Set(baseline.filter((p) => p.status >= 400).map((p) => p.path.replace(/\/$/, '')));
   // ---- per-URL ----
   const diffs: Diff[] = [];
   const rows: PageRow[] = [];
@@ -71,7 +72,7 @@ export async function runVerify(ws: Workspace, manifest: Manifest, opts: VerifyO
       xRobotsTag: r.headers['x-robots-tag'] ?? null,
       snapshot: r.status === 200 && isHtml ? snapshotHtml(r.body, r.url, [candidate, production]) : null,
     };
-    const pageDiffs = comparePage(base, cand, production, tier);
+    const pageDiffs = comparePage(base, cand, production, tier, brokenOnOld);
     diffs.push(...pageDiffs);
     if (base.status === 200 && cand.status === 200) for (const p of imagePathsOf(base.snapshot)) if (p.startsWith('/')) imagePaths.add(p);
     rows.push({ path: base.path, type: base.type, oldStatus: base.status, newStatus: cand.status, finalPath: cand.finalPath, categories: {}, visual: null });

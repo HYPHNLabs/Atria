@@ -1,0 +1,207 @@
+// Step 4: build. Generates a Refresh-tier Astro site from the manifest and
+// the frozen baseline:
+//   - every URL the old site served (entries, archives, term pages, paged home)
+//   - each page's <head> copied from the baseline, so SEO parity holds by construction
+//   - content as Markdown collections, forms re-wired by provider
+//   - sitemaps under their old names, robots.txt, feeds, 404, redirects
+//   - every legacy upload at its old path
+// The output is a normal Astro project the customer owns.
+import { cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import type { BaselinePage, BaselineSite } from '../baseline/index.ts';
+import { pool, USER_AGENT } from '../http.ts';
+import type { Manifest } from '../manifest.ts';
+import { fileKey, hostSlug, pathOf, sameSite } from '../urls.ts';
+import { readJson, writeJson, type Workspace } from '../workspace.ts';
+import { externallyHosted } from '../extract/clean.ts';
+import { pickBrand } from './brand.ts';
+
+const TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../template');
+
+type Route = { path: string; kind: 'entry' | 'archive' | 'term' | 'author' | 'home-paged'; type: string; entryId?: string; term?: { taxonomy: string; name: string }; page?: number; perPage?: number; listPaths?: string[] };
+const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+const yaml = (o: Record<string, unknown>) =>
+  Object.entries(o)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+    .join('\n');
+
+export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: string; downloadUploads: boolean; log: (s: string) => void }) {
+  const { log } = opts;
+  const audit = manifest.audit;
+  const ex = manifest.extraction;
+  if (!audit || !ex) throw new Error('Run audit and extract first.');
+  const origin = manifest.origin;
+  const out = opts.out ? resolve(opts.out) : join(ws.root, 'site');
+  const site = await readJson<BaselineSite>(join(ws.baselineDir, 'site.json'));
+  const pagesDir = join(ws.baselineDir, 'pages');
+  const baseline = await Promise.all((await readdir(pagesDir)).map((f) => readJson<BaselinePage>(join(pagesDir, f))));
+  const basePage = new Map(baseline.map((p) => [p.path, p]));
+
+  // ---- project files from the template (generated data is rewritten each run) ----
+  await mkdir(out, { recursive: true });
+  await cp(TEMPLATE, out, { recursive: true, filter: (src) => !/(^|\/)(node_modules|dist|\.astro|\.wrangler)(\/|$)/.test(src) });
+  await rm(join(out, 'src/content'), { recursive: true, force: true });
+
+  // ---- content ----
+  const routes: Route[] = [];
+  const entryIdByPath = new Map<string, string>();
+  for (const e of ex.entries) {
+    if (e.type === 'archive') continue;
+    const id = `${slugify(e.type)}--${slugify(fileKey(e.path))}`;
+    entryIdByPath.set(e.path, id);
+    const fm = {
+      slug: id,
+      title: e.title,
+      path: e.path,
+      type: e.type,
+      date: e.date,
+      modified: e.modified,
+      author: e.author,
+      excerpt: e.excerpt,
+      terms: e.terms,
+      featuredImage: e.featuredImage,
+      order: e.order,
+      prev: e.prev,
+      next: e.next,
+      hasH1: /^#\s/m.test(e.markdown),
+    };
+    const file = join(out, 'src/content', slugify(e.type), `${slugify(fileKey(e.path))}.md`);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, `---\n${yaml(fm)}\n---\n\n${e.markdown}\n`);
+    routes.push({ path: e.path, kind: 'entry', type: e.type, entryId: id });
+  }
+
+  // Archives, term pages and paged home: URLs the old site served without an entry.
+  const allTerms = new Map<string, string>(); // "category/slug" → name
+  for (const e of ex.entries) for (const [tax, names] of Object.entries(e.terms)) for (const n of names) allTerms.set(`${tax}/${slugify(n)}`, n);
+  for (const p of baseline) {
+    if (p.status !== 200 || entryIdByPath.has(p.path) || p.chain.length > 1) continue;
+    const seg = p.path.split('/').filter(Boolean);
+    const paged = p.path.match(/^\/([^/]+)\/page\/(\d+)\/?$/);
+    if (paged && ex.entries.some((e) => e.type === paged[1])) {
+      routes.push({ path: p.path, kind: 'archive', type: paged[1], page: Number(paged[2]) });
+      continue;
+    }
+    if (p.type === 'archive' || (seg.length === 1 && ex.entries.some((e) => e.type === seg[0]))) routes.push({ path: p.path, kind: 'archive', type: seg[0] });
+    else if (['category', 'tag'].includes(p.type) || ['category', 'tag'].includes(seg[0])) {
+      const taxonomy = seg[0] === 'tag' ? 'tag' : 'category';
+      const name = allTerms.get(`${taxonomy}/${seg.at(-1)}`) ?? p.snapshot?.h1[0] ?? seg.at(-1)!;
+      routes.push({ path: p.path, kind: 'term', type: taxonomy, term: { taxonomy, name } });
+    } else if (seg[0] === 'author' && seg.length === 2) routes.push({ path: p.path, kind: 'author', type: 'author' });
+    else if (/^\/page\/\d+\/?$/.test(p.path)) routes.push({ path: p.path, kind: 'home-paged', type: 'page' });
+  }
+  for (const r of routes.filter((x) => x.kind === 'archive')) {
+    // Page size from the old site's last served page: N pages for T entries.
+    const lastPage = Math.max(...routes.filter((x) => x.kind === 'archive' && x.type === r.type).map((x) => x.page ?? 1));
+    const total = ex.entries.filter((e) => e.type === r.type).length;
+    r.perPage = lastPage > 1 ? Math.ceil(total / lastPage) : undefined;
+    r.page ??= 1;
+  }
+  // Listing pages show exactly the entries the old page showed, in its order:
+  // WordPress's paging, sticky posts and widgets are hard to recompute, but
+  // the baseline recorded the result.
+  const entryPaths = new Set(ex.entries.filter((e) => e.type !== 'page' && e.type !== 'archive').map((e) => e.path));
+  for (const r of routes.filter((x) => x.kind !== 'entry')) {
+    const links = basePage.get(r.path)?.snapshot?.links ?? [];
+    const listed = links.filter((l) => entryPaths.has(l));
+    if (listed.length) r.listPaths = listed;
+  }
+  const covered = new Set(routes.map((r) => r.path));
+  // Query variants are served by their path on a static host.
+  const uncovered = baseline.filter((p) => p.status === 200 && p.chain.length === 1 && !covered.has(p.path) && !p.path.includes('?') && !(p.contentType ?? '').includes('xml') && !p.path.startsWith('/feed'));
+  for (const u of uncovered) log(`  no route for ${u.path} (${u.type}); it will fail verification until handled`);
+
+  // ---- heads: the old site's <head>, frozen in the baseline ----
+  const heads: Record<string, unknown> = {};
+  for (const r of routes) {
+    const s = basePage.get(r.path)?.snapshot;
+    if (!s) continue;
+    heads[r.path] = { title: s.title, description: s.description, robots: s.robots, canonical: s.canonical, og: s.og, twitter: s.twitter, hreflang: s.hreflang, jsonLd: s.jsonLd, h1: s.h1[0] ?? null, lang: s.lang };
+  }
+
+  // ---- site data ----
+  const paths = audit.inventory.map((i) => i.path).filter((p) => p !== '/');
+  const trailingSlash = paths.length && paths.every((p) => p.endsWith('/')) ? 'always' : paths.every((p) => !p.endsWith('/')) ? 'never' : 'ignore';
+  const sitemapRefs = [...(site.robotsTxt ?? '').matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => pathOf(m[1]).replace(/^\//, ''));
+  const sitemapIndex = sitemapRefs.find((n) => !(n in site.sitemaps)) ?? null;
+  const local = (u: string | null) => (u && sameSite(new URL(u, origin).toString(), origin) ? pathOf(new URL(u, origin).toString()) : u);
+  const brand = pickBrand(ex.brand);
+  await writeJson(join(out, 'src/data/site.json'), {
+    origin,
+    name: ex.site.name ?? new URL(origin).host,
+    tagline: ex.site.tagline,
+    lang: (ex.site.language ?? 'en').split('-')[0],
+    logo: local(ex.site.logo),
+    favicon: local(ex.site.favicon),
+    trailingSlash,
+    menus: ex.menus,
+    brand,
+    forms: ex.forms.map((f) => ({ ...f, external: externallyHosted(f.plugin) })),
+    authors: routes.filter((r) => r.kind === 'author').map((r) => ({ path: r.path, name: basePage.get(r.path)?.snapshot?.h1[0] ?? r.path.split('/').filter(Boolean).pop() })),
+    routes,
+    sitemaps: site.sitemaps,
+    sitemapIndex,
+    feedTypes: site.feeds['/feed/'] === 200 ? ['post'] : [],
+  });
+  await writeJson(join(out, 'src/data/heads.json'), heads);
+
+  // ---- public: robots, redirects, uploads ----
+  await mkdir(join(out, 'public'), { recursive: true });
+  if (site.robotsTxt) await writeFile(join(out, 'public/robots.txt'), site.robotsTxt);
+  const redirects = baseline
+    .filter((p) => p.chain.length > 1 && sameSite(p.chain.at(-1)!.url, origin) && p.finalPath !== p.path)
+    .map((p) => `${p.path} ${p.finalPath} 301`);
+  await writeFile(join(out, 'public/_redirects'), `# Generated by Atria from the old site's redirects\n${redirects.join('\n')}\n`);
+
+  let downloaded = 0;
+  let failed = 0;
+  if (opts.downloadUploads) {
+    // Cache downloads per site so rebuilds don't re-fetch.
+    const cache = join(ws.root, 'uploads-cache');
+    log(`Copying ${site.uploads.length} legacy uploads`);
+    await pool(site.uploads, async (p) => {
+      const cached = join(cache, decodeURIComponent(p));
+      const exists = await stat(cached).then((s) => s.size > 0).catch(() => false);
+      if (!exists) {
+        const res = await fetch(origin + p, { headers: { 'user-agent': USER_AGENT } }).catch(() => null);
+        if (!res?.ok || !res.body) return void failed++;
+        await mkdir(dirname(cached), { recursive: true });
+        await pipeline(Readable.fromWeb(res.body as never), createWriteStream(cached));
+        downloaded++;
+      }
+    });
+    await cp(cache, join(out, 'public'), { recursive: true });
+    if (failed) log(`  ${failed} uploads could not be fetched (already broken on the old site?)`);
+  }
+
+  // ---- Cloudflare config ----
+  const name = `atria-${hostSlug(origin).replace(/\./g, '-')}`.slice(0, 60);
+  await writeFile(
+    join(out, 'wrangler.jsonc'),
+    JSON.stringify(
+      {
+        $schema: 'node_modules/wrangler/config-schema.json',
+        name,
+        main: 'worker/index.ts',
+        compatibility_date: '2026-10-01',
+        assets: {
+          directory: './dist',
+          binding: 'ASSETS',
+          not_found_handling: '404-page',
+          html_handling: trailingSlash === 'always' ? 'auto-trailing-slash' : 'drop-trailing-slash',
+          run_worker_first: ['/api/*', '/feed', '/feed/', '/comments/feed/'],
+        },
+        observability: { enabled: true },
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+
+  return { out, routes: routes.length, uncovered: uncovered.length, redirects: redirects.length, uploads: site.uploads.length, downloaded, failed };
+}

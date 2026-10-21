@@ -1,0 +1,28 @@
+---
+import { site } from '../lib/site';
+import Form from './Form.astro';
+const siteForms = site.forms.filter((f) => f.placement === 'site');
+const items = site.menus.footer ?? site.menus.primary ?? [];
+const year = new Date().getFullYear();
+---
+<footer class="mt-24 border-t border-line bg-surface">
+  {siteForms.length > 0 && (
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 pt-12">
+      {siteForms.map((f) => <Form id={f.id} />)}
+    </div>
+  )}
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 py-12 flex flex-col sm:flex-row gap-8 justify-between">
+    <div>
+      <div class="font-heading text-lg font-semibold">{site.name}</div>
+      {site.tagline && <p class="mt-1 text-sm text-muted max-w-sm">{site.tagline}</p>}
+    </div>
+    {items.length > 0 && (
+      <nav aria-label="Footer">
+        <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          {items.map((i) => <li><a href={i.href} class="text-muted hover:text-ink">{i.label}</a></li>)}
+        </ul>
+      </nav>
+    )}
+  </div>
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 pb-10 text-xs text-muted">© {year} {site.name}</div>
+</footer>

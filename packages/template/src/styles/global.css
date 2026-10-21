@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Brand tokens are injected per site by Base.astro (--brand-*); everything
+   else derives from them, shadcn-style. */
+@theme inline {
+  --color-primary: var(--brand-primary);
+  --color-ink: var(--brand-ink);
+  --color-muted: color-mix(in oklab, var(--brand-ink) 62%, white);
+  --color-line: color-mix(in oklab, var(--brand-ink) 12%, white);
+  --color-surface: color-mix(in oklab, var(--brand-ink) 3%, white);
+  --font-heading: var(--brand-font-heading), ui-serif, Georgia, serif;
+  --font-body: var(--brand-font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-white text-ink font-body antialiased; }
+h1, h2, h3 { @apply font-heading tracking-tight; }
+:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+
+.prose { --tw-prose-links: var(--brand-primary); --tw-prose-headings: var(--brand-ink); --tw-prose-body: var(--brand-ink); }
+.prose img { @apply rounded-xl; }
+.prose iframe { @apply w-full aspect-video rounded-xl; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

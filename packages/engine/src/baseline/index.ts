@@ -12,8 +12,8 @@ import { get } from '../http.ts';
 import type { Audit, Manifest } from '../manifest.ts';
 import { snapshotHtml, type PageSnapshot } from '../seo.ts';
 import { parseSitemapXml } from '../sitemap.ts';
-import { fileKey, pathOf, sameSite } from '../urls.ts';
-import { writeJson, type Workspace } from '../workspace.ts';
+import { fileKey, isAsset, pathOf, sameSite } from '../urls.ts';
+import { readJson, writeJson, type Workspace } from '../workspace.ts';
 import { captureScreenshots, WIDTHS } from './screens.ts';
 
 export type BaselinePage = {
@@ -87,6 +87,28 @@ export async function runBaseline(audit: Audit, ws: Workspace, opts: { screensho
     }),
   );
 
+  // Sitemaps omit URLs WordPress still serves (author archives, paged lists).
+  // One pass over every internal link finds them; they are part of the
+  // search footprint too.
+  // Trailing-slash variants are the same page (WordPress 301s between them).
+  const norm = (p: string) => p.replace(/\/$/, '') || '/';
+  const seen = new Set(pages.map((p) => norm(p.path)));
+  // Query URLs are only followed for WordPress's own permalink forms (?p=, ?page_id=…),
+  // which may still be linked and must redirect; other queries are tracking or previews.
+  const keepQuery = (l: string) => !l.includes('?') || /^\/\?(p|page_id|cat|tag|author)=\d+$/.test(l);
+  const discovered = [...new Set(pages.flatMap((p) => p.snapshot?.navLinks ?? []))].filter(
+    (l) => !seen.has(norm(l)) && !isAsset(l) && keepQuery(l) && !/^\/(wp-admin|wp-login|wp-json|xmlrpc|cdn-cgi)/.test(l) && !l.includes('#'),
+  );
+  for (const l of discovered) seen.add(norm(l));
+  if (discovered.length) log(`Following ${discovered.length} internal links missing from sitemaps`);
+  await Promise.all(
+    discovered.slice(0, 500).map(async (l) => {
+      const page = await capturePage(origin + l, origin, 'crawl');
+      pages.push(page);
+      await writeJson(join(pagesDir, `${fileKey(page.path)}.json`), page);
+    }),
+  );
+
   // Site-level surfaces that a migration commonly drops.
   const robots = await get(origin + '/robots.txt', { accept: 'text/plain' });
   const sitemaps: BaselineSite['sitemaps'] = {};
@@ -103,8 +125,14 @@ export async function runBaseline(audit: Audit, ws: Workspace, opts: { screensho
   const uploads = new Set<string>();
   for (const i of audit.inventory) for (const img of i.images) if (sameSite(img, origin)) uploads.add(pathOf(img));
   for (const m of opts.manifest?.extraction?.media ?? []) if (sameSite(m.url, origin)) [m.path, ...m.sizes].forEach((p) => uploads.add(p));
+  // Plus every image the pages actually display: themes generate sizes the
+  // media library never records (e.g. Uncode's -uai- adaptive images).
+  for (const p of pages) for (const img of p.snapshot?.images ?? []) if (sameSite(img.src, origin)) uploads.add(pathOf(img.src));
 
-  let screenshotPaths: string[] = [];
+  // Without new screenshots, keep the previous set (they are still on disk).
+  let screenshotPaths: string[] = await readJson<BaselineSite>(join(ws.baselineDir, 'site.json'))
+    .then((s) => s.screenshotPaths)
+    .catch(() => []);
   if (opts.screenshots) {
     screenshotPaths = pickScreenshotPaths(audit).filter((p) => pages.find((x) => x.path === p)?.status === 200);
     log(`Screenshots: ${screenshotPaths.length} URLs × ${WIDTHS.length} widths`);

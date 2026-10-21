@@ -13,7 +13,7 @@ export function hostSlug(origin: string): string {
 /** Path plus query (minus tracking params), no fragment. */
 export function pathOf(url: string, base?: string): string {
   const u = new URL(url, base);
-  for (const p of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_)/.test(p)) u.searchParams.delete(p);
+  for (const p of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_|ref$|_ga)/.test(p)) u.searchParams.delete(p);
   const q = u.searchParams.toString();
   return decodeURI(u.pathname) + (q ? `?${q}` : '');
 }

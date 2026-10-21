@@ -40,7 +40,18 @@ export function detectFormProvider(action: string, cls: string): string {
 /** Forms whose provider receives submissions directly keep working on a static site. */
 export const externallyHosted = (provider: string) => ['Kit (ConvertKit)', 'Mailchimp', 'HubSpot', 'Formspree'].includes(provider);
 
-export function extractForms($: cheerio.CheerioAPI, scope: cheerio.Cheerio<any>, pagePath: string): FormDef[] {
+/** The identity of a form across pages: provider, action and visible field names. */
+function signatureOf($: cheerio.CheerioAPI, f: cheerio.Cheerio<any>, provider: string): string {
+  const action = (f.attr('action') ?? '').replace(/[?#].*/, '');
+  const names = f
+    .find('input, select, textarea')
+    .filter((_, x) => !['hidden', 'submit', 'button'].includes(($(x).attr('type') ?? '').toLowerCase()))
+    .map((_, x) => $(x).attr('name') ?? $(x).attr('id') ?? '')
+    .get();
+  return `${provider}|${action}|${names.join(',')}`;
+}
+
+export function extractForms($: cheerio.CheerioAPI, scope: cheerio.Cheerio<any>, pagePath: string, placement: 'site' | 'content' = 'content'): FormDef[] {
   const forms: FormDef[] = [];
   scope.find('form').each((i, el) => {
     const f = $(el);
@@ -65,10 +76,18 @@ export function extractForms($: cheerio.CheerioAPI, scope: cheerio.Cheerio<any>,
       })
       .get();
     const submit = f.find('button[type=submit], input[type=submit], button:not([type])').first();
-    const signature = `${provider}|${action.replace(/\?.*/, '')}|${fields.map((x) => x.name).join(',')}`;
+    const signature = signatureOf($, f, provider);
+    const absAction = action ? new URL(action, `https://placeholder.invalid${pagePath}`).toString() : null;
     forms.push({
       id: signature,
       plugin: provider,
+      // Only an external provider's action is kept; a same-site action pointed at WordPress.
+      action: absAction && !absAction.startsWith('https://placeholder.invalid') ? absAction : null,
+      method: (f.attr('method') ?? 'post').toLowerCase(),
+      placement,
+      hidden: externallyHosted(provider)
+        ? f.find('input[type=hidden]').map((_, h) => ({ name: $(h).attr('name') ?? '', value: $(h).attr('value') ?? '' })).get().filter((h) => h.name)
+        : [],
       foundOn: [pagePath],
       fields,
       submitLabel: (submit.attr('value') ?? submit.text()).trim() || null,
@@ -88,6 +107,9 @@ export function cleanContent(html: string, pageUrl: string, origin: string, form
   const $ = cheerio.load(`<div id="atria-root">${html}</div>`);
   const root = $('#atria-root');
   root.find('script, style, noscript, link, meta, svg.icon, .screen-reader-text, [aria-hidden="true"]:not(img)').remove();
+  // Builders duplicate blocks per breakpoint and hide one copy. Keep the
+  // desktop version (Uncode, WPBakery, Elementor, Divi, Bootstrap themes).
+  root.find('.desktop-hidden, .hidden-lg, .vc_hidden-lg, .elementor-hidden-desktop, .et_pb_hidden_desktop, .hide-desktop, .d-lg-none').remove();
 
   // Forms become placeholders keyed to the extracted definition.
   root.find('form').each((_, el) => {
@@ -95,9 +117,8 @@ export function cleanContent(html: string, pageUrl: string, origin: string, form
     const onlySearch = f.find('input[type=search], input[name="s"]').length > 0 && f.find('textarea, input[type=email]').length === 0;
     const provider = onlySearch ? 'search' : detectFormProvider(f.attr('action') ?? '', `${f.attr('class') ?? ''} ${f.attr('role') ?? ''}`);
     if (provider === 'search' || /gdpr|privacy-preferences|cookie/i.test(f.attr('class') ?? '')) return void f.remove();
-    const names = f.find('input, select, textarea').map((_, x) => $(x).attr('name') ?? $(x).attr('id') ?? '').get();
-    const key = [...formIds.entries()].find(([sig]) => names.length && names.every((n) => sig.includes(n)))?.[1] ?? 'unknown';
-    f.replaceWith(`<div data-atria-form="${key}"></div>`);
+    const key = formIds.get(signatureOf($, f, provider)) ?? 'unknown';
+    f.replaceWith(`<div data-atria-form="${key}">[form ${key}]</div>`);
   });
 
   // Lazy-loaded images: promote data-src variants.

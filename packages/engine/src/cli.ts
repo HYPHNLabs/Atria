@@ -29,6 +29,7 @@ function usage(code = 1): never {
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
           [--allowlist <file>] [--tier refresh|lift]
+  build <url> [--out <dir>] [--no-uploads]  generate the Astro site
   run <url>                           audit + extract + baseline
 
 Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria`);
@@ -73,6 +74,14 @@ async function doBaseline() {
   console.log(`\nBaseline: ${summary.pages} pages, ${summary.screenshots} screenshots → ${ws.baselineDir}`);
 }
 
+async function doBuild() {
+  const { runBuild } = await import('./build/index.ts');
+  const r = await runBuild(ws, manifest, { out: flag('out'), downloadUploads: flag('no-uploads') === undefined, log });
+  console.log(`\nBuilt ${r.routes} routes, ${r.redirects} redirects, ${r.uploads} uploads → ${r.out}`);
+  if (r.uncovered) console.log(`  [warn] ${r.uncovered} live URLs have no route yet`);
+  console.log(`Next: cd ${r.out} && pnpm install && pnpm build && pnpm preview, then atria verify ${origin} --candidate http://localhost:8787`);
+}
+
 async function doVerify() {
   const { runVerify } = await import('./verify/index.ts');
   const candidate = flag('candidate');
@@ -98,6 +107,9 @@ switch (command) {
     break;
   case 'baseline':
     await doBaseline();
+    break;
+  case 'build':
+    await doBuild();
     break;
   case 'verify':
     await doVerify();

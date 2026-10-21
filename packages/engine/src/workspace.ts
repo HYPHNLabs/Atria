@@ -30,7 +30,18 @@ export async function readJson<T>(file: string): Promise<T> {
 
 export async function loadManifest(ws: Workspace, origin: string): Promise<Manifest> {
   try {
-    return Manifest.parse(await readJson(ws.manifestFile));
+    const raw = await readJson<Record<string, unknown>>(ws.manifestFile);
+    // A section written by an older engine is dropped (that step re-runs)
+    // rather than failing every command.
+    for (const section of [null, 'extraction', 'audit'] as const) {
+      if (section && section in raw) {
+        console.warn(`· manifest: "${section}" is from an older Atria version and will be regenerated`);
+        delete raw[section];
+      }
+      const parsed = Manifest.safeParse(raw);
+      if (parsed.success) return parsed.data;
+    }
+    return Manifest.parse(raw);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     const now = new Date().toISOString();

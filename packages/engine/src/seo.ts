@@ -100,7 +100,7 @@ export function snapshotHtml(html: string, pageUrl: string, origin: string | str
     jsonLd,
     schemaTypes: schemaTypesOf(jsonLd),
     h1: $('h1').map((_, el) => squash($(el).text())).get().filter(Boolean),
-    headings: $('h1, h2, h3').map((_, el) => squash($(el).text())).get().filter(Boolean),
+    headings: main.find('h1, h2, h3').map((_, el) => squash($(el).text())).get().filter(Boolean),
     links: internal(main),
     navLinks: internal($('body')),
     images: main
@@ -113,7 +113,12 @@ export function snapshotHtml(html: string, pageUrl: string, origin: string | str
       .filter((i) => i.src && !i.src.startsWith('data:')),
     text,
     words: text ? text.split(' ').length : 0,
-    forms: $('form').length,
+    // Functional forms only: site search and cookie-preference forms are chrome.
+    forms: $('form').filter((_, f) => {
+      const form = $(f);
+      const searchOnly = form.find('input[type=search], input[name="s"]').length > 0 && form.find('textarea, input[type=email]').length === 0;
+      return !searchOnly && !/gdpr|privacy-preferences|cookie/i.test(form.attr('class') ?? '');
+    }).length,
     lang: $('html').attr('lang') ?? null,
   };
 }

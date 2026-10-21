@@ -64,6 +64,11 @@ export const FormField = z.object({ name: z.string(), type: z.string(), label: z
 export const FormDef = z.object({
   id: z.string(),
   plugin: z.string(),
+  action: z.string().nullable(),
+  method: z.string(),
+  hidden: z.array(z.object({ name: z.string(), value: z.string() })),
+  // "site": shown on every page (footer, popup); "content": inside a page.
+  placement: z.enum(['site', 'content']),
   foundOn: z.array(z.string()),
   fields: z.array(FormField),
   submitLabel: z.string().nullable(),
@@ -99,6 +104,8 @@ export const ContentEntry = z.object({
   template: z.string().nullable(),
   parent: z.string().nullable(),
   order: z.number().nullable(),
+  prev: z.string().nullable(), // rel=prev link on the old page (older entry)
+  next: z.string().nullable(),
   html: z.string(), // cleaned content HTML
   markdown: z.string(),
   builder: z.string().nullable(), // page builder that produced the HTML, if any

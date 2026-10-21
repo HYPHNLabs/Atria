@@ -78,6 +78,7 @@ export function comparePage(
   cand: { status: number; finalPath: string; chain: { status: number }[]; xRobotsTag: string | null; snapshot: PageSnapshot | null },
   production: string,
   tier: 'refresh' | 'lift',
+  brokenOnOld: Set<string> = new Set(),
 ): Diff[] {
   const diffs: Diff[] = [];
   const add = (kind: string, key: string, o: unknown, n: unknown, severity: Diff['severity'] = 'block') => diffs.push({ path: base.path, kind, key, old: o ?? null, new: n ?? null, severity });
@@ -136,7 +137,14 @@ export function comparePage(
 
   // ---- Links, images, content ----
   const candLinks = new Set(n.navLinks.map((l) => l.replace(/\/$/, '')));
-  for (const l of o.links) if (!candLinks.has(l.replace(/\/$/, ''))) add('link-missing', l, l, null);
+  // A link to the page itself, or to a URL that was already broken on the
+  // old site, carries no value worth preserving.
+  const self = base.path.replace(/\/$/, '');
+  for (const l of o.links) {
+    const k = l.replace(/\/$/, '');
+    if (k === self || brokenOnOld.has(k) || candLinks.has(k)) continue;
+    add('link-missing', l, l, null);
+  }
   const candAlts = new Set(n.images.map((i) => (i.alt ?? '').trim()).filter(Boolean));
   for (const img of o.images) {
     const alt = (img.alt ?? '').trim();
