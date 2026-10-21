@@ -1,0 +1,141 @@
+// The migration manifest is the contract between every Atria step:
+// audit → extract → baseline → build → verify. Each step reads what the
+// previous one wrote and adds its own section. Bump MANIFEST_VERSION on any
+// breaking change to these shapes.
+import { z } from 'zod';
+
+export const MANIFEST_VERSION = 1;
+
+export const DetectedTech = z.object({
+  wordpress: z.boolean(),
+  version: z.string().nullable(),
+  theme: z.string().nullable(),
+  plugins: z.array(z.string()),
+  builders: z.array(z.string()),
+  seoPlugin: z.string().nullable(),
+  forms: z.array(z.string()),
+  commerce: z.array(z.string()),
+  multilingual: z.array(z.string()),
+  membership: z.array(z.string()),
+  analytics: z.array(z.string()),
+  restApi: z.boolean(),
+  restNamespaces: z.array(z.string()),
+  cdn: z.string().nullable(),
+});
+export type DetectedTech = z.infer<typeof DetectedTech>;
+
+export const InventoryUrl = z.object({
+  url: z.string(),
+  path: z.string(),
+  type: z.string(), // page | post | <custom post type> | category | tag | author | archive | other
+  lastmod: z.string().nullable(),
+  images: z.array(z.string()),
+  source: z.string(), // sitemap name, "rest", "crawl" or "extra"
+});
+export type InventoryUrl = z.infer<typeof InventoryUrl>;
+
+export const Finding = z.object({
+  severity: z.enum(['info', 'warn', 'high', 'block']),
+  area: z.string(),
+  message: z.string(),
+});
+export type Finding = z.infer<typeof Finding>;
+
+export const Milestone = z.enum(['M1', 'M2', 'M3', 'refer']);
+
+export const Audit = z.object({
+  origin: z.string(),
+  auditedAt: z.string(),
+  tech: DetectedTech,
+  inventory: z.array(InventoryUrl),
+  counts: z.record(z.string(), z.number()),
+  sitemaps: z.array(z.string()),
+  robots: z.object({ found: z.boolean(), disallowAll: z.boolean(), sitemaps: z.array(z.string()) }),
+  complexity: z.object({ score: z.number(), level: z.enum(['low', 'medium', 'high', 'refer']), reasons: z.array(z.string()) }),
+  milestone: Milestone,
+  waitlist: z.array(z.enum(['content-M2', 'commerce-M3'])),
+  replacements: z.array(z.object({ feature: z.string(), detected: z.string(), replacement: z.string() })),
+  findings: z.array(Finding),
+  estimate: z.object({ tier: z.string(), hoursLow: z.number(), hoursHigh: z.number(), priceLow: z.number(), priceHigh: z.number(), currency: z.string() }),
+});
+export type Audit = z.infer<typeof Audit>;
+
+export const FormField = z.object({ name: z.string(), type: z.string(), label: z.string().nullable(), required: z.boolean(), options: z.array(z.string()) });
+export const FormDef = z.object({
+  id: z.string(),
+  plugin: z.string(),
+  foundOn: z.array(z.string()),
+  fields: z.array(FormField),
+  submitLabel: z.string().nullable(),
+});
+export type FormDef = z.infer<typeof FormDef>;
+
+export const SeoFields = z.object({
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  robots: z.string().nullable(),
+  canonical: z.string().nullable(),
+  og: z.record(z.string(), z.string()),
+  twitter: z.record(z.string(), z.string()),
+  hreflang: z.array(z.object({ lang: z.string(), href: z.string() })),
+  schemaTypes: z.array(z.string()),
+  jsonLd: z.array(z.unknown()),
+});
+export type SeoFields = z.infer<typeof SeoFields>;
+
+export const ContentEntry = z.object({
+  id: z.string(),
+  type: z.string(),
+  slug: z.string(),
+  path: z.string(),
+  url: z.string(),
+  title: z.string(),
+  date: z.string().nullable(),
+  modified: z.string().nullable(),
+  author: z.string().nullable(),
+  excerpt: z.string().nullable(),
+  terms: z.record(z.string(), z.array(z.string())),
+  featuredImage: z.string().nullable(),
+  template: z.string().nullable(),
+  parent: z.string().nullable(),
+  order: z.number().nullable(),
+  html: z.string(), // cleaned content HTML
+  markdown: z.string(),
+  builder: z.string().nullable(), // page builder that produced the HTML, if any
+  seo: SeoFields,
+  source: z.enum(['rest', 'scrape']),
+});
+export type ContentEntry = z.infer<typeof ContentEntry>;
+
+export const MediaItem = z.object({ url: z.string(), path: z.string(), alt: z.string().nullable(), mime: z.string().nullable(), width: z.number().nullable(), height: z.number().nullable(), sizes: z.array(z.string()) });
+export type MediaItem = z.infer<typeof MediaItem>;
+
+export const MenuItem: z.ZodType<{ label: string; href: string; children: { label: string; href: string; children: unknown[] }[] }> = z.lazy(() =>
+  z.object({ label: z.string(), href: z.string(), children: z.array(MenuItem) }),
+) as never;
+
+export const Extraction = z.object({
+  extractedAt: z.string(),
+  method: z.enum(['rest', 'scrape', 'mixed']),
+  site: z.object({ name: z.string().nullable(), tagline: z.string().nullable(), language: z.string().nullable(), favicon: z.string().nullable(), logo: z.string().nullable() }),
+  entries: z.array(ContentEntry),
+  media: z.array(MediaItem),
+  menus: z.record(z.string(), z.array(MenuItem)),
+  forms: z.array(FormDef),
+  brand: z.object({ colors: z.array(z.string()), fonts: z.array(z.string()) }),
+  warnings: z.array(z.string()),
+});
+export type Extraction = z.infer<typeof Extraction>;
+
+export const Manifest = z.object({
+  version: z.literal(MANIFEST_VERSION),
+  origin: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  audit: Audit.optional(),
+  extraction: Extraction.optional(),
+  // Items the customer chose to provide later during intake. They stay
+  // visible in every report until resolved.
+  parked: z.array(z.object({ item: z.string(), default: z.string() })),
+});
+export type Manifest = z.infer<typeof Manifest>;

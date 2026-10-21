@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// atria <command> <url> [options]
+//
+//   audit     inventory the site and score how it can be migrated
+//   extract   pull content, media, menus and forms into the manifest
+//   baseline  freeze SEO fields and screenshots of every URL (before changes)
+//   verify    compare a candidate site against the baseline and score it
+//   run       audit + extract + baseline
+import { writeFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { runAudit } from './audit/index.ts';
+import { auditHtml } from './report/html.ts';
+import { originOf } from './urls.ts';
+import { loadManifest, saveManifest, workspaceFor } from './workspace.ts';
+import { setConcurrency } from './http.ts';
+
+const [, , command, target, ...rest] = process.argv;
+const flag = (name: string) => {
+  const i = rest.indexOf(`--${name}`);
+  return i >= 0 ? (rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : 'true') : undefined;
+};
+const log = (s: string) => console.log(`· ${s}`);
+
+function usage(code = 1): never {
+  console.log(`Usage: atria <audit|extract|baseline|verify|run> <url> [options]
+
+  audit <url>                         inventory + complexity + HTML report
+  extract <url>                       content, media, menus, forms → manifest
+  baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
+  verify <url> --candidate <url>      compare candidate site with the baseline
+          [--allowlist <file>] [--tier refresh|lift]
+  run <url>                           audit + extract + baseline
+
+Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria`);
+  process.exit(code);
+}
+
+if (!command || command === '--help' || command === 'help') usage(0);
+if (!target) usage();
+if (flag('concurrency')) setConcurrency(Number(flag('concurrency')));
+
+const origin = originOf(target);
+const ws = workspaceFor(origin);
+const manifest = await loadManifest(ws, origin);
+
+async function doAudit() {
+  const audit = await runAudit(target, log);
+  manifest.audit = audit;
+  manifest.origin = audit.origin;
+  await saveManifest(ws, manifest);
+  await mkdir(ws.reportsDir, { recursive: true });
+  const file = join(ws.reportsDir, 'audit.html');
+  await writeFile(file, auditHtml(audit));
+  console.log(`\nAudit: ${audit.inventory.length} URLs, complexity ${audit.complexity.level}, fit ${audit.milestone}`);
+  for (const f of audit.findings) console.log(`  [${f.severity}] ${f.message}`);
+  console.log(`Report: ${file}`);
+}
+
+async function doExtract() {
+  const { runExtract } = await import('./extract/index.ts');
+  if (!manifest.audit) await doAudit();
+  manifest.extraction = await runExtract(manifest.audit!, ws, log);
+  await saveManifest(ws, manifest);
+  const e = manifest.extraction;
+  console.log(`\nExtracted ${e.entries.length} entries (${e.method}), ${e.media.length} media, ${e.forms.length} forms, ${Object.keys(e.menus).length} menus`);
+  for (const w of e.warnings) console.log(`  [warn] ${w}`);
+}
+
+async function doBaseline() {
+  const { runBaseline } = await import('./baseline/index.ts');
+  if (!manifest.audit) await doAudit();
+  const summary = await runBaseline(manifest.audit!, ws, { screenshots: flag('no-screenshots') === undefined, log });
+  console.log(`\nBaseline: ${summary.pages} pages, ${summary.screenshots} screenshots → ${ws.baselineDir}`);
+}
+
+async function doVerify() {
+  const { runVerify } = await import('./verify/index.ts');
+  const candidate = flag('candidate');
+  if (!candidate) usage();
+  const result = await runVerify(ws, manifest, {
+    candidate: originOf(candidate),
+    allowlistFile: flag('allowlist'),
+    tier: (flag('tier') as 'refresh' | 'lift') ?? 'refresh',
+    screenshots: flag('no-screenshots') === undefined,
+    log,
+  });
+  console.log(`\nMigration confidence: ${result.score}/100 (${result.failures} unapproved differences)`);
+  console.log(`Report: ${result.reportFile}`);
+  process.exitCode = result.pass ? 0 : 1;
+}
+
+switch (command) {
+  case 'audit':
+    await doAudit();
+    break;
+  case 'extract':
+    await doExtract();
+    break;
+  case 'baseline':
+    await doBaseline();
+    break;
+  case 'verify':
+    await doVerify();
+    break;
+  case 'run':
+    await doAudit();
+    await doExtract();
+    await doBaseline();
+    break;
+  default:
+    usage();
+}
