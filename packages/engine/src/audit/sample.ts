@@ -12,8 +12,9 @@ const PRIORITY = /contact|about|service|pricing|book|subscribe|newsletter|shop|c
 export function pickSample(inventory: InventoryUrl[], max = SAMPLE_MAX): InventoryUrl[] {
   const out: InventoryUrl[] = [];
   const add = (u?: InventoryUrl) => u && !out.includes(u) && out.length < max && out.push(u);
-  add(inventory.find((i) => i.path === '/'));
-  const pages = inventory.filter((i) => i.type === 'page' && i.path !== '/');
+  const home = inventory.find((i) => i.source === 'extra' && i.type === 'page') ?? inventory.find((i) => i.path === '/');
+  add(home);
+  const pages = inventory.filter((i) => i.type === 'page' && i !== home);
   pages.filter((p) => PRIORITY.test(p.path)).slice(0, 4).forEach(add);
   pages.slice(0, 2).forEach(add);
   const types = [...new Set(inventory.map((i) => i.type))].filter((t) => t !== 'page');

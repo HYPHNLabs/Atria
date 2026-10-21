@@ -149,3 +149,42 @@ test('audit: readiness follows what was found', () => {
   assert.ok(steps.find((s) => s.skill === '/atria:features')!.applies);
   assert.deepEqual(steps.map((s) => s.n), steps.map((_, i) => i + 1));
 });
+
+import { outline, playbookFor } from '../src/extract/layout.ts';
+import { readWxr, wxrSummary, elementorWidgets } from '../src/extract/wxr.ts';
+
+test('extract: playbook choice per page', () => {
+  assert.equal(playbookFor(['Elementor', 'Block editor (Gutenberg)'], 'classic'), 'elementor');
+  assert.equal(playbookFor(['WPBakery'], 'classic'), 'wpbakery');
+  assert.equal(playbookFor([], 'block'), 'blocks');
+  assert.equal(playbookFor([], 'classic'), 'classic');
+});
+
+test('extract: layout outlines per builder', () => {
+  const el = outline('<div class="elementor-section"><h1>Hi</h1><div class="elementor-column"></div><div class="elementor-column"></div><div data-widget_type="heading.default"></div><div data-widget_type="button.default"></div></div><div class="elementor-section"><form></form></div>', 'elementor');
+  assert.equal(el.length, 2);
+  assert.equal(el[0].role, 'hero');
+  assert.equal(el[0].columns, 2);
+  assert.deepEqual(el[0].widgets.map((w) => w.type).sort(), ['button', 'heading']);
+  assert.equal(el[1].role, 'form');
+  const wpb = outline('<div class="vc_row"><div class="wpb_column"><div class="wpb_wrapper"><div class="wpb_text_column">Text</div></div></div></div><div class="vc_row desktop-hidden"><p>mobile copy</p></div>', 'wpbakery');
+  assert.equal(wpb.length, 1);
+  assert.deepEqual(wpb[0].widgets.map((w) => w.type), ['wpb_text_column']);
+  const blocks = outline('<div class="wp-block-cover"><h1>Big</h1></div><div class="wp-block-columns"><div class="wp-block-column">a</div><div class="wp-block-column">b</div></div>', 'blocks');
+  assert.deepEqual(blocks.map((b) => [b.role, b.columns]), [['hero', 1], ['columns', 2]]);
+  const classic = outline('<p>Intro</p><h2>One</h2><p>a</p><h2>Two</h2><ul><li>x</li></ul>', 'classic');
+  assert.equal(classic.length, 3);
+});
+
+test('extract: WXR export — drafts, Elementor data, SEO fields', async () => {
+  const w = await readWxr(new URL('./fixtures/export.xml', import.meta.url).pathname);
+  assert.equal(w.site.title, 'Acme Studio');
+  assert.equal(w.items.length, 2);
+  const s = wxrSummary(w);
+  assert.deepEqual(s.byTypeStatus.page, { publish: 1, draft: 1 });
+  assert.equal(s.elementor, 1);
+  assert.equal(s.shortcodes, 1);
+  assert.equal(s.seoMeta, 1);
+  assert.deepEqual(elementorWidgets(w.items[0].meta._elementor_data), { heading: 2, form: 1 });
+  assert.deepEqual(w.items[1].terms, { category: ['News'] });
+});

@@ -124,8 +124,13 @@ export const ContentEntry = z.object({
   html: z.string(), // cleaned content HTML
   markdown: z.string(),
   builder: z.string().nullable(), // page builder that produced the HTML, if any
+  playbook: z.string().default('classic'), // extraction playbook used for this page
+  layout: z
+    .array(z.object({ index: z.number(), role: z.string(), heading: z.string().nullable(), columns: z.number(), widgets: z.array(z.object({ type: z.string(), count: z.number() })), images: z.number(), buttons: z.number(), words: z.number(), background: z.boolean() }))
+    .default([]),
+  status: z.string().default('publish'),
   seo: SeoFields,
-  source: z.enum(['rest', 'scrape']),
+  source: z.enum(['rest', 'scrape', 'wxr']),
 });
 export type ContentEntry = z.infer<typeof ContentEntry>;
 
@@ -138,7 +143,7 @@ export const MenuItem: z.ZodType<{ label: string; href: string; children: { labe
 
 export const Extraction = z.object({
   extractedAt: z.string(),
-  method: z.enum(['rest', 'scrape', 'mixed']),
+  method: z.enum(['rest', 'scrape', 'wxr', 'mixed']),
   site: z.object({ name: z.string().nullable(), tagline: z.string().nullable(), language: z.string().nullable(), favicon: z.string().nullable(), logo: z.string().nullable() }),
   entries: z.array(ContentEntry),
   media: z.array(MediaItem),
@@ -146,6 +151,8 @@ export const Extraction = z.object({
   forms: z.array(FormDef),
   brand: z.object({ colors: z.array(z.string()), fonts: z.array(z.string()) }),
   warnings: z.array(z.string()),
+  scope: z.object({ only: z.array(z.string()).nullable(), limit: z.number().nullable(), total: z.number() }).default({ only: null, limit: null, total: 0 }),
+  wxr: z.record(z.string(), z.unknown()).nullable().default(null),
 });
 export type Extraction = z.infer<typeof Extraction>;
 

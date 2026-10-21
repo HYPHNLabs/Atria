@@ -55,7 +55,8 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
     return { url: u.loc, path, type: type !== 'page' && path === `/${type}/` ? 'archive' : type, lastmod: u.lastmod, images: u.images, source: u.sitemap };
   });
   // Homepage is sometimes missing from sitemaps but always exists.
-  if (!inventory.some((i) => i.path === '/')) inventory.unshift({ url: finalOrigin + '/', path: '/', type: 'page', lastmod: null, images: [], source: 'extra' });
+  const homePath = pathOf(finalOrigin + '/');
+  if (!inventory.some((i) => i.path === homePath)) inventory.unshift({ url: finalOrigin + '/', path: homePath, type: 'page', lastmod: null, images: [], source: 'extra' });
 
   // REST totals catch published content the sitemaps leave out (e.g.
   // noindexed posts). Types with no public URLs (theme layout blocks,

@@ -12,7 +12,7 @@ const BUILDERS: Rule[] = [
   { name: 'Divi', html: /et_pb_|\/themes\/Divi\// },
   { name: 'Bricks', html: /brxe-|\/themes\/bricks\// },
   { name: 'Beaver Builder', html: /fl-builder|fl-row/ },
-  { name: 'Oxygen', html: /ct-section|oxy-/ },
+  { name: 'Oxygen', html: /class="[^"]*\bct-section\b|class="[^"]*\boxy-[a-z]/ },
   { name: 'Avada Fusion', html: /fusion-builder|fusion-layout|\/themes\/Avada\// },
   { name: 'Uncode', html: /\/themes\/uncode\// }, // ships its own WPBakery fork
   { name: 'Gutenberg', html: /wp-block-(?!library)/ },

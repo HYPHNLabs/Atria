@@ -51,7 +51,7 @@ export const RULES: Rule[] = [
   { id: 'divi', name: 'Divi', category: 'builder', html: /et_pb_|\/themes\/Divi\//, becomes: 'Divi modules rebuilt as components from rendered pages', effort: 'M', skill: '/atria:extract (divi playbook)' },
   { id: 'bricks', name: 'Bricks', category: 'builder', html: /brxe-|\/themes\/bricks\//, becomes: 'Bricks elements rebuilt as components', effort: 'M', skill: '/atria:extract (bricks playbook)' },
   { id: 'beaver', name: 'Beaver Builder', category: 'builder', html: /fl-builder|fl-row/, becomes: 'Rows/modules rebuilt as components', effort: 'M', skill: '/atria:extract (generic builder playbook)' },
-  { id: 'oxygen', name: 'Oxygen', category: 'builder', html: /ct-section|oxy-/, becomes: 'Sections rebuilt as components', effort: 'M', skill: '/atria:extract (generic builder playbook)' },
+  { id: 'oxygen', name: 'Oxygen', category: 'builder', html: /class="[^"]*\bct-section\b|class="[^"]*\boxy-[a-z]/, becomes: 'Sections rebuilt as components', effort: 'M', skill: '/atria:extract (generic builder playbook)' },
   { id: 'avada', name: 'Avada Fusion', category: 'builder', html: /fusion-builder|fusion-layout|\/themes\/Avada\//, becomes: 'Fusion containers rebuilt as components', effort: 'M', skill: '/atria:extract (generic builder playbook)' },
   { id: 'gutenberg', name: 'Block editor (Gutenberg)', category: 'builder', html: /class="[^"]*wp-block-(?!library)/, becomes: 'Blocks mapped to Markdown + Astro components (cleanest case)', effort: 'S', skill: '/atria:extract (blocks playbook)' },
 
@@ -154,7 +154,11 @@ export function detectFeatures(pages: { path: string; html: string }[], plugins:
   const out: Detected[] = [];
   const markup = pages.map((p) => ({ path: p.path, html: markupOnly(p.html) }));
   for (const r of RULES) {
-    const seen = markup.filter((p) => r.html?.test(p.html)).map((p) => p.path);
+    // Builders must dominate the markup (3+ hits): a leftover class from a
+    // past theme doesn't make a site Divi. Other features need one hit.
+    const min = r.category === 'builder' ? 3 : 1;
+    const hits = (h: string) => (r.html ? (h.match(new RegExp(r.html.source, r.html.flags.includes('g') ? r.html.flags : r.html.flags + 'g')) ?? []).length : 0);
+    const seen = markup.filter((p) => hits(p.html) >= min).map((p) => p.path);
     const viaPlugin = r.plugin ? plugins.some((p) => r.plugin!.test(p)) : false;
     const viaNs = r.ns ? namespaces.some((n) => r.ns!.test(n)) : false;
     if (!seen.length && !viaPlugin && !viaNs) continue;

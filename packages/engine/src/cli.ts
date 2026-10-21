@@ -27,7 +27,8 @@ function usage(code = 1): never {
   console.log(`Usage: atria <audit|extract|baseline|verify|run> <url> [options]
 
   audit <url> [--md|--json]           sample-based audit: features, readiness, plan → reports/audit.{md,html,json}
-  extract <url>                       content, media, menus, forms → manifest
+  extract <url> [--limit n | --only /a/,/b/] [--wxr export.xml] [--md]
+                                      content, layout outline, media, menus, forms → manifest
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
           [--allowlist <file>] [--tier refresh|lift]
@@ -66,11 +67,20 @@ async function doAudit() {
 async function doExtract() {
   const { runExtract } = await import('./extract/index.ts');
   if (!manifest.audit) await doAudit();
-  manifest.extraction = await runExtract(manifest.audit!, ws, log);
+  const only = flag('only')?.split(',').map((x) => x.trim()).filter(Boolean);
+  const limit = flag('limit') ? Number(flag('limit')) : undefined;
+  manifest.extraction = await runExtract(manifest.audit!, ws, log, { only, limit, wxr: flag('wxr') });
   await saveManifest(ws, manifest);
   const e = manifest.extraction;
-  console.log(`\nExtracted ${e.entries.length} entries (${e.method}), ${e.media.length} media, ${e.forms.length} forms, ${Object.keys(e.menus).length} menus`);
+  const { extractMarkdown } = await import('./report/extract-md.ts');
+  const md = extractMarkdown(manifest.origin, e);
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'extract.md'), md);
+  await writeFile(join(ws.reportsDir, 'extract.html'), markdownHtml(`Extraction — ${new URL(manifest.origin).host}`, md));
+  if (flag('md')) return void process.stdout.write(md);
+  console.log(`\nExtracted ${e.entries.length}${e.entries.length < e.scope.total ? ` of ${e.scope.total}` : ''} entries (${e.method}), ${e.media.length} media, ${e.forms.length} forms, ${Object.keys(e.menus).length} menus`);
   for (const w of e.warnings) console.log(`  [warn] ${w}`);
+  console.log(`Report: ${join(ws.reportsDir, 'extract.md')} (+ .html)`);
 }
 
 async function doBaseline() {
@@ -104,6 +114,7 @@ async function doVerify() {
   process.exitCode = result.pass ? 0 : 1;
 }
 
+try {
 switch (command) {
   case 'audit':
     await doAudit();
@@ -127,4 +138,9 @@ switch (command) {
     break;
   default:
     usage();
+}
+} catch (err) {
+  // A clear one-line reason, not a stack trace (the skills show this to the user).
+  console.error(`atria: ${(err as Error).message}`);
+  process.exitCode = 1;
 }

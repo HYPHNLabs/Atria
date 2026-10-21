@@ -13,6 +13,10 @@ import { fileKey, pathOf, sameSite } from '../urls.ts';
 import type { Workspace } from '../workspace.ts';
 import { cleanContent, extractForms, externallyHosted, hasRawShortcodes } from './clean.ts';
 import { extractBrand, extractMenus } from './site.ts';
+import { outline, playbookFor } from './layout.ts';
+import { elementorWidgets, readWxr, wxrSummary } from './wxr.ts';
+import { detectFeatures } from '../audit/features.ts';
+import { contentHtml } from '../audit/sample.ts';
 
 const ARCHIVE_TYPES = new Set(['category', 'tag', 'author', 'archive', 'other']);
 
@@ -49,7 +53,9 @@ async function restAll<T>(base: string, query: string, log: (s: string) => void)
   return out;
 }
 
-export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) => void): Promise<Extraction> {
+export type ExtractOptions = { only?: string[]; limit?: number; wxr?: string };
+
+export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) => void, opts: ExtractOptions = {}): Promise<Extraction> {
   const origin = audit.origin;
   const warnings: string[] = [];
   const api = `${origin}/wp-json/wp/v2`;
@@ -61,6 +67,14 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
   let media: MediaItem[] = [];
   const mediaById = new Map<number, string>();
   const contentTypes = [...new Set(audit.inventory.map((i) => i.type))].filter((t) => !ARCHIVE_TYPES.has(t));
+  // Decide scope up front so a scoped run makes only the requests it needs.
+  const allTargets = audit.inventory.filter((i) => !ARCHIVE_TYPES.has(i.type));
+  const scopedTargets = opts.only?.length
+    ? allTargets.filter((t) => new Set(opts.only!.map((p) => pathOf(new URL(p, origin).toString()))).has(t.path))
+    : opts.limit && opts.limit < allTargets.length
+      ? [...allTargets.filter((t) => audit.sample.some((s) => s.path === t.path)), ...allTargets.filter((t) => !audit.sample.some((s) => s.path === t.path))].slice(0, opts.limit)
+      : allTargets;
+  const scoped = scopedTargets.length < allTargets.length;
 
   if (audit.tech.restApi) {
     const types = (await getJson<Record<string, { rest_base?: string; slug: string; taxonomies?: string[] }>>(`${api}/types`)).data ?? {};
@@ -70,7 +84,17 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
         warnings.push(`No REST endpoint for content type "${t}"; using rendered pages.`);
         continue;
       }
-      const items = await restAll<RestItem>(`${api}/${def.rest_base}`, '&_fields=id,slug,link,date,modified,author,parent,menu_order,template,featured_media,categories,tags,title,excerpt,content', log);
+      const fields = '&_fields=id,slug,link,date,modified,author,parent,menu_order,template,featured_media,categories,tags,title,excerpt,content';
+      if (scoped) {
+        // Scoped run: look up only the requested entries by slug.
+        for (const target of scopedTargets.filter((x) => x.type === t)) {
+          const slug = target.path.split('/').filter(Boolean).pop();
+          const r = slug ? await getJson<RestItem[]>(`${api}/${def.rest_base}?slug=${encodeURIComponent(slug)}${fields}`) : { data: null };
+          for (const item of r.data ?? []) restByPath.set(pathOf(item.link), { type: t, item });
+        }
+        continue;
+      }
+      const items = await restAll<RestItem>(`${api}/${def.rest_base}`, fields, log);
       for (const item of items) restByPath.set(pathOf(item.link), { type: t, item });
     }
     for (const [tax, base] of [['category', 'categories'], ['tag', 'tags']] as const) {
@@ -78,7 +102,8 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
       termNames.set(tax, new Map(terms.map((x) => [x.id, decode(x.name)])));
     }
     for (const u of await restAll<{ id: number; name: string }>(`${api}/users`, '&_fields=id,name', log)) users.set(u.id, u.name);
-    const rawMedia = await restAll<{ id: number; source_url: string; alt_text?: string; mime_type?: string; media_details?: { width?: number; height?: number; sizes?: Record<string, { source_url: string }> } }>(
+    // The full media library is only listed for a whole-site run.
+    const rawMedia = scoped ? [] : await restAll<{ id: number; source_url: string; alt_text?: string; mime_type?: string; media_details?: { width?: number; height?: number; sizes?: Record<string, { source_url: string }> } }>(
       `${api}/media`,
       '&_fields=id,source_url,alt_text,mime_type,media_details',
       log,
@@ -100,11 +125,19 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
   }
 
   // ---- Rendered pages: SEO fields, builder content, forms ----
-  const targets = audit.inventory.filter((i) => !ARCHIVE_TYPES.has(i.type));
+  const targets = [...scopedTargets];
   // Published entries missing from sitemaps still migrate (their URLs exist).
-  for (const [path, { type, item }] of restByPath) {
-    if (!targets.some((t) => t.path === path)) targets.push({ url: item.link, path, type, lastmod: item.modified ?? null, images: [], source: 'rest' });
-  }
+  if (!scoped)
+    for (const [path, { type, item }] of restByPath) {
+      if (!targets.some((t) => t.path === path)) targets.push({ url: item.link, path, type, lastmod: item.modified ?? null, images: [], source: 'rest' });
+    }
+  const total = scoped ? allTargets.length : targets.length;
+  if (scoped) log(`Extracting ${targets.length} of ${total} URLs (scoped)`);
+
+  // WordPress export, if the owner provided one: drafts, private pages, raw builder data.
+  const wxr = opts.wxr ? await readWxr(opts.wxr) : null;
+  const wxrByPath = new Map((wxr?.items ?? []).filter((i) => i.path).map((i) => [i.path!, i]));
+  if (wxr) log(`WXR: ${wxr.items.length} items`);
 
   const formsBySig = new Map<string, FormDef>();
   const pages = await Promise.all(
@@ -133,7 +166,9 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
         const href = $(`a[rel~="${k}"], link[rel~="${k}"]`).first().attr('href');
         return href && sameSite(new URL(href, t.url).toString(), origin) ? pathOf(new URL(href, t.url).toString()) : null;
       };
-      return { t, html: r.body, mainHtml: $.html(scope.children()), prev: rel('prev'), next: rel('next') };
+      const mainHtml = $.html(scope.children());
+      const pageBuilders = detectFeatures([{ path: t.path, html: contentHtml(r.body) }], [], []).filter((f) => f.category === 'builder').map((f) => f.name);
+      return { t, html: r.body, mainHtml, pageBuilders, prev: rel('prev'), next: rel('next') };
     }),
   );
   const forms = [...formsBySig.values()].map((f, i) => ({ ...f, id: `form-${i + 1}` }));
@@ -150,9 +185,21 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
     const rest = restByPath.get(t.path);
     const seo = snapshotHtml(p.html, t.url, origin);
     const restHtml = rest?.item.content?.rendered ?? '';
-    const useRest = Boolean(rest && restHtml.trim() && !hasRawShortcodes(restHtml));
+    // REST can be thin when a theme or builder template renders the page:
+    // prefer the rendered page whenever it carries clearly more text.
+    const words = (h: string) => cheerio.load(h).text().split(/\s+/).filter(Boolean).length;
+    const thinRest = rest && words(restHtml) < 0.5 * words(p.mainHtml) && words(p.mainHtml) > 50;
+    const useRest = Boolean(rest && restHtml.trim() && !hasRawShortcodes(restHtml) && !thinRest);
     const sourceHtml = useRest ? restHtml : p.mainHtml;
-    const builder = audit.tech.builders.find((b) => b !== 'Gutenberg' && !useRest) ?? (/wp-block-/.test(sourceHtml) ? 'Gutenberg' : null);
+    // Playbook per page: the builder its own content uses, else blocks/classic.
+    const playbook = playbookFor(p.pageBuilders, audit.themeType);
+    const builder = p.pageBuilders.find((b) => b !== 'Block editor (Gutenberg)') ?? (/wp-block-/.test(sourceHtml) ? 'Gutenberg' : null);
+    const layout = outline(playbook === 'blocks' || playbook === 'classic' ? sourceHtml : p.mainHtml, playbook);
+    const wx = wxrByPath.get(t.path);
+    if (wx?.meta._elementor_data && wx.meta._elementor_data !== '[]') {
+      const w = elementorWidgets(wx.meta._elementor_data);
+      if (Object.keys(w).length) layout.push({ index: layout.length, role: 'other', heading: 'Elementor data (WXR)', columns: 0, widgets: Object.entries(w).map(([type, count]) => ({ type, count })), images: 0, buttons: 0, words: 0, background: false });
+    }
     const cleaned = cleanContent(sourceHtml, t.url, origin, formIds);
     if (!cleaned.markdown && t.type !== 'page') warnings.push(`${t.path}: no content extracted.`);
 
@@ -183,9 +230,29 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
       html: cleaned.html,
       markdown: cleaned.markdown,
       builder,
+      playbook,
+      layout,
+      status: wx?.status ?? 'publish',
       seo: { title: seo.title, description: seo.description, robots: seo.robots, canonical: seo.canonical, og: seo.og, twitter: seo.twitter, hreflang: seo.hreflang, schemaTypes: seo.schemaTypes, jsonLd: seo.jsonLd },
       source: useRest ? 'rest' : 'scrape',
     });
+  }
+  // Drafts and private items exist only in the export; they migrate unpublished.
+  if (wxr && !opts.only?.length) {
+    const have = new Set(entries.map((e) => e.path));
+    for (const i of wxr.items) {
+      if (!['post', 'page'].includes(i.type) && !contentTypes.includes(i.type)) continue;
+      if (i.status === 'publish' || (i.path && have.has(i.path)) || !i.content.trim()) continue;
+      const cleaned = cleanContent(i.content, origin + '/', origin, formIds);
+      entries.push({
+        id: i.id, type: i.type, slug: i.path?.split('/').filter(Boolean).pop() ?? `${i.type}-${i.id}`, path: i.path ?? `/?p=${i.id}`, url: origin + (i.path ?? `/?p=${i.id}`),
+        title: i.title, date: i.date, modified: null, author: null, excerpt: i.excerpt || null, terms: i.terms, featuredImage: null, template: i.meta._wp_page_template ?? null,
+        parent: null, order: null, prev: null, next: null, html: cleaned.html, markdown: cleaned.markdown, builder: i.meta._elementor_data ? 'Elementor' : null,
+        playbook: i.meta._elementor_data ? 'elementor' : i.content.includes('<!-- wp:') ? 'blocks' : 'classic', layout: [], status: i.status,
+        seo: { title: i.meta._yoast_wpseo_title ?? i.meta.rank_math_title ?? null, description: i.meta._yoast_wpseo_metadesc ?? i.meta.rank_math_description ?? null, robots: null, canonical: null, og: {}, twitter: {}, hreflang: [], schemaTypes: [], jsonLd: [] },
+        source: 'wxr',
+      });
+    }
   }
   entries.sort((a, b) => a.type.localeCompare(b.type) || a.path.localeCompare(b.path));
 
@@ -229,6 +296,8 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
     forms,
     brand,
     warnings,
+    scope: { only: opts.only ?? null, limit: opts.limit ?? null, total },
+    wxr: wxr ? (wxrSummary(wxr) as Record<string, unknown>) : null,
   };
 
   // Human-readable copies for review: one Markdown file per entry.
