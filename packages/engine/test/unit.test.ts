@@ -292,3 +292,10 @@ test('features: tracking tags parsed from the audit', () => {
     ['meta', null, true],
   ]);
 });
+
+test('allowlist never approves differences that hide or mislead search engines', () => {
+  const rules = [{ id: 'all', reason: 'too broad' }];
+  for (const kind of ['robots-txt', 'canonical-host', 'soft-404', 'staging-indexable'])
+    assert.equal(approvedBy({ path: '/', kind, key: 'x', old: 1, new: 2, severity: 'block' }, rules), undefined);
+  assert.equal(approvedBy({ path: '/', kind: 'title', key: 'title', old: 'a', new: 'b', severity: 'block' }, rules)?.id, 'all');
+});

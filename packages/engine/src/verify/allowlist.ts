@@ -21,7 +21,12 @@ export async function loadAllowlist(file?: string): Promise<Rule[]> {
   return rules;
 }
 
+// Differences that would hide the site from Google or mislead it are never
+// approvable, whatever a rule says: they must be fixed.
+export const NEVER_APPROVED = new Set(['robots-txt', 'canonical-host', 'soft-404', 'staging-indexable']);
+
 export function approvedBy(d: Diff, rules: Rule[]): Rule | undefined {
+  if (NEVER_APPROVED.has(d.kind)) return undefined;
   return rules.find(
     (r) => match(r.path, d.path) && match(r.kind, d.kind) && match(r.key, d.key) && (!('new' in r) || JSON.stringify(r.new) === JSON.stringify(d.new)),
   );
