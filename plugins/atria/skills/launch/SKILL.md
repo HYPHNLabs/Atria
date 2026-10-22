@@ -1,0 +1,52 @@
+---
+name: launch
+description: A step-by-step go-live guide for the owner, written for their site. It covers connecting the GitHub repository to Cloudflare (with the exact field values), secrets, adding the domain, switching DNS, telling Google about the sitemaps, a 30-day watch plan, and how to roll back. Atria changes nothing itself; the owner follows the guide and Claude answers questions and checks the result. Run after /atria:verify passes.
+argument-hint: "<site-url>"
+disable-model-invocation: true
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria launch *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria verify *), Bash(curl -sI *), Read
+---
+
+# Atria: launch
+
+Going live is the owner's move. This skill gives them a guide written for their site and stays with them while they follow it. **Never change DNS, Cloudflare settings or Search Console yourself**, even if asked to "just do it". Explain the step instead.
+
+## 1. Write the guide
+
+The site is `$ARGUMENTS`. Run:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/bin/atria" launch "<site>"
+```
+
+It writes `.atria/<host>/reports/launch.md` and `.html`, filled in with the Worker name, repository, secrets, sitemaps, and whether the domain is already on Cloudflare.
+
+Read it. If the "Before you start" checklist shows verification has not passed, say so plainly and suggest `/atria:verify` first. Don't block the owner if they choose to go ahead anyway.
+
+## 2. Walk through it
+
+Give the owner the HTML guide's path. It reads best in a browser. Then summarise the seven steps in a few lines:
+
+1. Connect the GitHub repository to Cloudflare (Workers & Pages → Create application → GitHub).
+2. Add the secrets and check email.
+3. Put the domain on Cloudflare (skipped if it already is).
+4. Go live: swap the DNS record for the Worker's custom domain.
+5. Check in the first hour.
+6. Tell Google (submit the sitemaps).
+7. Watch for 30 days.
+
+Answer questions as they go. Every registrar and DNS screen looks a little different: describe what to look for (the record type, name and value), not exact buttons you can't see.
+
+## 3. After they switch
+
+When the owner says the domain points at the new site:
+
+```bash
+curl -sI https://<domain>/ | head -5
+"${CLAUDE_PLUGIN_ROOT}/bin/atria" verify "<site>" --candidate "https://<domain>" --md
+```
+
+The response should come from Cloudflare with no `X-Robots-Tag: noindex`. Verification now runs in live mode: robots.txt must allow crawling and canonicals must use the live domain. If anything blocks, explain it and the rollback in the guide ("If something goes wrong"), and let the owner decide.
+
+## 4. The 30 days
+
+Remind the owner of the watch table (day 1, 3, 7, 14, 30) and that WordPress hosting stays until day 30. Offer to re-run `/atria:verify` against the live domain on day 3.

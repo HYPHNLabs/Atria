@@ -41,6 +41,7 @@ function usage(code = 1): never {
   seo-decide <url>                    turn "fix" decisions (seo-decisions.json) into verification allowlist rules
   deploy <url> [--site <dir>] [--offline] [--md|--json]
                                       preflight for a Cloudflare staging deploy (creates nothing)
+  launch <url> [--md]                 step-by-step go-live guide for the owner (changes nothing)
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
           [--allowlist <file>] [--tier refresh|lift] [--staging] [--no-screenshots] [--md]
@@ -244,6 +245,17 @@ async function doDeploy() {
   if (check.checks.some((c) => c.status === 'blocker')) process.exitCode = 1;
 }
 
+async function doLaunch() {
+  // A written guide only: the owner connects GitHub, sets the domain and tells Google.
+  const { launchGuide } = await import('./launch/guide.ts');
+  const md = await launchGuide(ws, manifest);
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'launch.md'), md);
+  await writeFile(join(ws.reportsDir, 'launch.html'), markdownHtml(`Launch guide — ${new URL(manifest.origin).host}`, md));
+  if (flag('md')) return void process.stdout.write(md);
+  console.log(`Launch guide: ${join(ws.reportsDir, 'launch.md')} (+ .html)`);
+}
+
 async function doVerify() {
   const { runVerify } = await import('./verify/index.ts');
   const candidate = flag('candidate');
@@ -307,6 +319,9 @@ switch (command) {
     break;
   case 'deploy':
     await doDeploy();
+    break;
+  case 'launch':
+    await doLaunch();
     break;
   case 'verify':
     await doVerify();
