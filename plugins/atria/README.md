@@ -10,9 +10,10 @@ Audit a WordPress site for migration to Astro on Cloudflare, then migrate it ste
 | `/atria:look <site> [faithful\|refresh]` | Reads the live design (fonts, type scale, colours, buttons, spacing, per-section style and screenshots), plans components from the layout outlines, builds a sample and compares every section with the original until it matches (faithful), or rebuilds the same content and brand on a cleaner system (refresh). |
 | `/atria:features <site>` | Contact forms → Cloudflare Worker with Turnstile spam protection and email (Email Routing or Resend); newsletter forms keep posting to Kit/Mailchimp; popups keep their triggers and frequency (provider script kept, or rebuilt as a light dialog); Pagefind search with old `?s=` links redirected; analytics carried over behind a consent banner if needed. Settles open questions and tests everything with a dry run. |
 | `/atria:deploy <site>` | Preflight (dry-run mode off, secrets kept out of git, GitHub and Cloudflare sign-in, Email Routing, Turnstile), then a private GitHub repository and a Cloudflare staging deploy marked noindex. Each step needs the owner's yes; secrets go only through `wrangler secret put`. The live site and DNS are never touched. |
+| `/atria:verify <site> [staging-url]` | Compares staging with the frozen baseline URL by URL (status, redirects, titles, canonicals, schema, links, images, content, sitemaps, feeds, 404) and scores it out of 100. Every difference is fixed or approved by the owner with a reason; staging must stay hidden from search. |
 | `/atria:extract <site>` | Extracts content with a playbook per builder (WPBakery, Elementor, Divi/Bricks, block theme, classic), plus a layout outline of every page. Runs a sample first; the whole site only with your approval. Accepts a WXR export (`--wxr`). |
 
-Coming next: `verify`, `launch`.
+Coming next: `launch`.
 
 ## Command names
 

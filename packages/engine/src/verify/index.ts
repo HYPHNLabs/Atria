@@ -17,13 +17,16 @@ import { comparePage, imagePathsOf, KIND_CATEGORY, type Category } from './compa
 import { verifyHtml } from './report.ts';
 import { compareImages, type VisualResult } from './visual.ts';
 
-export type VerifyOptions = { candidate: string; allowlistFile?: string; tier: 'refresh' | 'lift'; screenshots: boolean; log: (s: string) => void };
+// staging: the candidate is an Atria staging deploy. Its noindex header and
+// blocking robots.txt are expected (and required), not differences.
+export type VerifyOptions = { candidate: string; allowlistFile?: string; tier: 'refresh' | 'lift'; screenshots: boolean; staging?: boolean; log: (s: string) => void };
 export type Judged = Diff & { rule: string | null; reason: string | null };
 export type PageRow = { path: string; type: string; oldStatus: number; newStatus: number; finalPath: string; categories: Partial<Record<Category, 'pass' | 'warn' | 'fail'>>; visual: number | null };
 export type VerifyResult = {
   production: string;
   candidate: string;
   tier: 'refresh' | 'lift';
+  staging: boolean;
   verifiedAt: string;
   score: number;
   pass: boolean;
@@ -69,10 +72,13 @@ export async function runVerify(ws: Workspace, manifest: Manifest, opts: VerifyO
       status: r.status,
       finalPath: pathOf(r.url),
       chain: r.chain,
-      xRobotsTag: r.headers['x-robots-tag'] ?? null,
+      // Staging's own noindex is set aside; the page's real directives are compared.
+      xRobotsTag: opts.staging ? (r.headers['x-robots-tag'] ?? '').replace(/^noindex, nofollow$/i, '') || base.xRobotsTag : (r.headers['x-robots-tag'] ?? null),
       snapshot: r.status === 200 && isHtml ? snapshotHtml(r.body, r.url, [candidate, production]) : null,
     };
     const pageDiffs = comparePage(base, cand, production, tier, brokenOnOld);
+    if (opts.staging && r.status < 500 && !/noindex/i.test(r.headers['x-robots-tag'] ?? ''))
+      pageDiffs.push({ path: base.path, kind: 'staging-indexable', key: 'X-Robots-Tag', old: 'noindex', new: r.headers['x-robots-tag'] ?? null, severity: 'block' });
     diffs.push(...pageDiffs);
     if (base.status === 200 && cand.status === 200) for (const p of imagePathsOf(base.snapshot)) if (p.startsWith('/')) imagePaths.add(p);
     rows.push({ path: base.path, type: base.type, oldStatus: base.status, newStatus: cand.status, finalPath: cand.finalPath, categories: {}, visual: null });
@@ -93,7 +99,11 @@ export async function runVerify(ws: Workspace, manifest: Manifest, opts: VerifyO
   };
   const robots = await get(candidate + '/robots.txt', { accept: 'text/plain' });
   const disallowAll = (txt: string) => /user-agent:\s*\*[\s\S]*?disallow:\s*\/\s*$/im.test(txt);
-  if (site.robotsTxt && robots.status !== 200) siteDiff('robots-txt', 'robots.txt', 'present', robots.status);
+  if (opts.staging) {
+    // Staging must block crawlers; the live robots.txt is checked at launch.
+    if (disallowAll(robots.body)) siteChecks.push({ kind: 'robots-txt', ok: true });
+    else siteDiff('staging-indexable', 'robots.txt', 'Disallow: /', robots.status === 200 ? 'allows crawling' : robots.status);
+  } else if (site.robotsTxt && robots.status !== 200) siteDiff('robots-txt', 'robots.txt', 'present', robots.status);
   else if (site.robotsTxt && disallowAll(robots.body) && !disallowAll(site.robotsTxt)) siteDiff('robots-txt', 'robots.txt', 'allows crawling', 'Disallow: / (blocks Google)');
   else siteChecks.push({ kind: 'robots-txt', ok: true });
 
@@ -199,13 +209,14 @@ export async function runVerify(ws: Workspace, manifest: Manifest, opts: VerifyO
   // site-wide failures that would de-index or mislead Google cap it hard.
   let score = Math.round((Object.values(categories).reduce((s, c) => s + (c.checks ? c.weight * c.score : 0), 0) / totalWeight) * 100);
   if (blocking.length) score = Math.min(score, 89);
-  const CRITICAL: Record<string, number> = { 'robots-txt': 40, 'soft-404': 70, 'canonical-host': 75, 'sitemap-missing': 80 };
+  const CRITICAL: Record<string, number> = { 'staging-indexable': 40, 'robots-txt': 40, 'soft-404': 70, 'canonical-host': 75, 'sitemap-missing': 80 };
   for (const d of blocking) if (CRITICAL[d.kind] !== undefined) score = Math.min(score, CRITICAL[d.kind]);
 
   const result: VerifyResult = {
     production,
     candidate,
     tier,
+    staging: Boolean(opts.staging),
     verifiedAt: new Date().toISOString(),
     score,
     pass: blocking.length === 0,

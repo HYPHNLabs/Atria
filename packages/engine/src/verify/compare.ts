@@ -32,6 +32,7 @@ export const KIND_CATEGORY: Record<string, Category> = {
   'form-missing': 'content',
   'heading-missing': 'content',
   'robots-txt': 'site',
+  'staging-indexable': 'site',
   'sitemap-missing': 'site',
   'sitemap-url-missing': 'site',
   'feed-missing': 'site',

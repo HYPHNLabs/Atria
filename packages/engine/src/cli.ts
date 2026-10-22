@@ -43,7 +43,7 @@ function usage(code = 1): never {
                                       preflight for a Cloudflare staging deploy (creates nothing)
   baseline <url> [--no-screenshots]   freeze per-URL SEO fields and screenshots
   verify <url> --candidate <url>      compare candidate site with the baseline
-          [--allowlist <file>] [--tier refresh|lift]
+          [--allowlist <file>] [--tier refresh|lift] [--staging] [--no-screenshots] [--md]
   build <url> [--out <dir>] [--no-uploads] [--reset-template]
                                       generate the Astro site (keeps refined components)
   run <url>                           audit + extract + baseline
@@ -248,7 +248,13 @@ async function doVerify() {
   const { runVerify } = await import('./verify/index.ts');
   const candidate = flag('candidate');
   if (!candidate) usage();
+  const { readDeploySettings } = await import('./deploy/index.ts');
+  const { verifyMarkdown } = await import('./report/verify-md.ts');
+  const deploy = await readDeploySettings(ws);
+  // The recorded staging URL is verified in staging mode automatically.
+  const staging = flag('staging') !== undefined || (Boolean(deploy.stagingUrl) && originOf(deploy.stagingUrl!) === originOf(candidate));
   const result = await runVerify(ws, manifest, {
+    staging,
     candidate: originOf(candidate),
     // The site's own allowlist (SEO fixes and other approved changes) applies by default.
     allowlistFile: flag('allowlist') ?? (existsSync(join(ws.root, 'allowlist.json')) ? join(ws.root, 'allowlist.json') : undefined),
@@ -256,7 +262,16 @@ async function doVerify() {
     screenshots: flag('no-screenshots') === undefined,
     log,
   });
+  const md = verifyMarkdown(result);
+  await writeFile(join(ws.reportsDir, 'verify.md'), md);
+  await writeFile(join(ws.root, 'verify.json'), JSON.stringify({ score: result.score, pass: result.pass, failures: result.failures, candidate: result.candidate, staging: result.staging, verifiedAt: result.verifiedAt, report: result.reportFile }, null, 2));
+  if (flag('md')) {
+    process.stdout.write(md);
+    process.exitCode = result.pass ? 0 : 1;
+    return;
+  }
   console.log(`\nMigration confidence: ${result.score}/100 (${result.failures} unapproved differences)`);
+  console.log(`Summary: ${join(ws.reportsDir, 'verify.md')}`);
   console.log(`Report: ${result.reportFile}`);
   process.exitCode = result.pass ? 0 : 1;
 }
