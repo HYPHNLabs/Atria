@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { runAudit } from './audit/index.ts';
 import { markdownHtml } from './report/html.ts';
 import { auditMarkdown } from './report/audit-md.ts';
+import { auditPage } from './report/audit-html.ts';
 import { originOf } from './urls.ts';
 import { loadManifest, saveManifest, workspaceFor } from './workspace.ts';
 import { setConcurrency } from './http.ts';
@@ -69,7 +70,7 @@ async function doAudit() {
   await mkdir(ws.reportsDir, { recursive: true });
   const md = auditMarkdown(audit);
   await writeFile(join(ws.reportsDir, 'audit.md'), md);
-  await writeFile(join(ws.reportsDir, 'audit.html'), markdownHtml(`Migration audit — ${new URL(audit.origin).host}`, md));
+  await writeFile(join(ws.reportsDir, 'audit.html'), auditPage(audit));
   await writeFile(join(ws.reportsDir, 'audit.json'), JSON.stringify(audit, null, 2));
   if (flag('md')) return void process.stdout.write(md);
   if (flag('json')) return void process.stdout.write(JSON.stringify(audit, null, 2));

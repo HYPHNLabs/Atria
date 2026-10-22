@@ -17,13 +17,13 @@ export function readiness(features: Detected[], host: HostInfo, restApi: boolean
   const forms = names(features, 'forms').filter((n) => !/HubSpot/.test(n));
   const builders = names(features, 'builder').filter((n) => !/Gutenberg/.test(n));
   const items: ReadinessItem[] = [
-    { id: 'github', label: 'GitHub repository', status: 'needed', why: 'The new site is code you own; it lives in your repository.', ask: 'Create an empty private repository (or let Atria create one) and grant access.' },
+    { id: 'github', label: 'GitHub repository', status: 'needed', why: 'The new site is code you own; it lives in your repository.', ask: 'A GitHub account, signed in with `gh auth login`. The private repository is created during deploy, with your approval.' },
     {
       id: 'cloudflare',
       label: 'Cloudflare account',
       status: host.onCloudflare ? 'ready' : 'needed',
       why: 'The site is hosted on Cloudflare (Workers static assets); forms run as a Cloudflare Worker.',
-      ask: host.onCloudflare ? 'Your domain is already on Cloudflare. Confirm which account, and create an API token (Workers edit).' : 'Create a free Cloudflare account and an API token (Workers edit).',
+      ask: host.onCloudflare ? 'Your domain is already on Cloudflare. Confirm which account; you sign in with `npx wrangler login` when deploying.' : 'A free Cloudflare account; you sign in with `npx wrangler login` when deploying.',
       detected: host.onCloudflare ? 'Domain already uses Cloudflare' : undefined,
     },
     {
@@ -47,7 +47,7 @@ export function readiness(features: Detected[], host: HostInfo, restApi: boolean
   if (has('email-service'))
     items.push({ id: 'email-service', label: 'Email sending service', status: 'needed', why: 'The Worker needs a sender: Cloudflare Email Routing (free, to your own verified address) or Resend.', ask: 'Use Cloudflare Email Routing (default) or provide a Resend API key.' });
   if (has('turnstile'))
-    items.push({ id: 'turnstile', label: 'Spam protection (Turnstile)', status: 'needed', why: 'Replaces the WordPress anti-spam plugin on forms.', ask: 'Create a Turnstile widget in Cloudflare (site key + secret). Atria can do it with the API token.' });
+    items.push({ id: 'turnstile', label: 'Spam protection (Turnstile)', status: 'needed', why: 'Replaces the WordPress anti-spam plugin on forms.', ask: 'Create a Turnstile widget in Cloudflare during deploy. The site key is public; the secret stays with you.' });
   if (has('newsletter-provider'))
     items.push({ id: 'newsletter-provider', label: 'Newsletter provider account', status: 'ready', why: `${names(features, 'newsletter').join(', ')} forms post straight to the provider, so they keep working.`, ask: 'Confirm the form IDs are still active; no API key needed for embeds.', detected: names(features, 'newsletter').join(', ') });
   if (has('subscriber-export'))
@@ -64,7 +64,7 @@ export function readiness(features: Detected[], host: HostInfo, restApi: boolean
     items.push({ id: 'redirect-export', label: 'Redirect list', status: 'needed', why: 'A redirect plugin holds rules that are not visible from outside.', ask: 'Export the redirect rules (Redirection → Import/Export → CSV).' });
   if (has('provider-access'))
     items.push({ id: 'provider-access', label: 'Form provider access', status: 'optional', why: 'Hosted forms keep working as embeds.', ask: 'Only needed if form fields will change.' });
-  items.push({ id: 'search-console', label: 'Google Search Console access', status: 'optional', why: 'Lets Atria replay every URL Google knows and watch rankings for 30 days after launch.', ask: 'Add the Atria service account as a user, or export Pages → Indexed (CSV).' });
+  items.push({ id: 'search-console', label: 'Google Search Console access', status: 'optional', why: 'Every URL Google knows gets checked, not just the sitemap; and you watch clicks for 30 days after launch.', ask: 'Export Indexing → Pages (CSV) for the SEO step, and keep access for after launch.' });
   if ((counts.media ?? 0) > 2000)
     items.push({ id: 'media-storage', label: 'Media storage', status: 'decide', why: `${counts.media} media files. Above ~20k files, assets move to R2 instead of the site bundle.`, ask: 'Approve R2 storage if the library is very large.' });
   return items;
@@ -82,7 +82,7 @@ export function plan(features: Detected[], readinessItems: ReadinessItem[], extr
     { skill: '/atria:features', title: 'Rebuild features', applies: featureWork.length > 0, does: featureWork.length ? featureWork.map((f) => `${f.name} → ${f.becomes}`).join('; ') : 'No interactive features to rebuild.', needs: [...new Set(featureWork.flatMap((f) => f.needs))], effort: featureWork.some((f) => f.effort === 'M' || f.effort === 'L') ? 'M' : 'S' },
     { skill: '/atria:deploy', title: 'Repository and staging deploy', applies: true, does: 'Creates the repository, deploys to a Cloudflare staging URL. Production DNS is untouched.', needs: ['github', 'cloudflare'], effort: 'S' },
     { skill: '/atria:verify', title: 'Verify against the original', applies: true, does: 'Compares every URL old vs new (SEO fields, redirects, links, images, forms, screenshots) and scores the migration.', needs: [], effort: 'S' },
-    { skill: '/atria:launch', title: 'Cut over and watch', applies: true, does: 'Switches DNS after your approval, submits sitemaps, then watches rankings, uptime and 404s for 30 days.', needs: ['dns', 'search-console'], effort: 'S' },
+    { skill: '/atria:launch', title: 'Go live', applies: true, does: 'A step-by-step guide written for your site: connect the repository to Cloudflare, point your domain at it, submit sitemaps to Google, then a 30-day watch list. You make each change.', needs: ['dns', 'search-console'], effort: 'S' },
   ];
   if (milestone !== 'M1') steps.splice(2, 0, { skill: milestone === 'M3' ? '/atria:commerce' : '/atria:content', title: milestone === 'M3' ? 'Store migration (M3, not yet available)' : 'Content site set-up (EmDash CMS, M2)', applies: milestone !== 'refer', does: milestone === 'M3' ? 'Waitlisted: products, checkout and orders move in M3.' : 'Posts and custom types become an editable CMS (EmDash) instead of static files.', needs: [], effort: 'L' });
   return steps.map((s, i) => ({ ...s, n: i + 1 }));
