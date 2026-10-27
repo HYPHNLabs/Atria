@@ -32,7 +32,8 @@ const effortMeter = (e: string) => {
   return `<span class="effort" title="Effort: ${esc(label)}"><span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= k ? 'on' : ''}"></i>`).join('')}</span>${esc(label)}</span>`;
 };
 
-export function auditPage(a: Audit): string {
+// showEstimate: false for public samples (pricing is not published).
+export function auditPage(a: Audit, opts: { showEstimate?: boolean } = {}): string {
   const host = a.host as Record<string, any>;
   const seo = a.seo as Record<string, any>;
   const site = new URL(a.origin).host;
@@ -168,7 +169,11 @@ export function auditPage(a: Audit): string {
 <section class="tiles">
   <div class="tile"><span class="label">Features to rebuild</span><span class="value">${a.features.length}</span><span class="sub">${blockers.length ? `${blockers.length} blocking` : 'none blocking'}</span></div>
   <div class="tile"><span class="label">Needed from you</span><span class="value">${needed}</span><span class="sub">of ${a.readiness.length} checklist items</span></div>
-  <div class="tile"><span class="label">Estimate</span><span class="value">${a.estimate.priceHigh ? `$${n(a.estimate.priceLow / 1000)}–${n(a.estimate.priceHigh / 1000)}k` : 'On call'}</span><span class="sub">${a.estimate.hoursLow}–${a.estimate.hoursHigh} hours · ${esc(a.estimate.tier)}</span></div>
+  ${
+    opts.showEstimate === false
+      ? `<div class="tile"><span class="label">Pages read</span><span class="value">${a.sample.length}</span><span class="sub">a sample, read-only</span></div>`
+      : `<div class="tile"><span class="label">Estimate</span><span class="value">${a.estimate.priceHigh ? `$${n(a.estimate.priceLow / 1000)}–${n(a.estimate.priceHigh / 1000)}k` : 'On call'}</span><span class="sub">${a.estimate.hoursLow}–${a.estimate.hoursHigh} hours · ${esc(a.estimate.tier)}</span></div>`
+  }
   <div class="tile"><span class="label">Page weight today</span><span class="value">${seo.avgHtmlKb ?? '–'}<small> KB</small></span><span class="sub">${seo.avgScripts ?? '–'} scripts · ${seo.avgStylesheets ?? '–'} stylesheets per page</span></div>
 </section>
 
