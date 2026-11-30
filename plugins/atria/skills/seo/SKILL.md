@@ -3,7 +3,7 @@ name: seo
 description: Freeze a WordPress site's search footprint before migration (every URL's title, description, canonical, robots, Open Graph, hreflang and structured data; redirects; sitemaps; robots.txt; feeds; 404 behaviour), plan the redirects, and walk the owner through preserve-or-fix decisions on SEO issues. Sample first, whole site with approval. Run after /atria:extract.
 argument-hint: "<site-url> [--redirects plugin-export.csv] [--gsc search-console-pages.csv]"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria seo *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria seo-decide *), Read, Write, AskUserQuestion
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria seo *), Bash(npm install --prefix *playwright*), Bash(*/.bin/playwright install chromium), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria seo-decide *), Read, Write, AskUserQuestion
 ---
 
 # Atria: freeze and preserve SEO
@@ -36,13 +36,15 @@ Read `.atria/<host>/reports/seo.md` and summarise it:
 - sitemaps, robots.txt, structured data types
 - the URL rules (https, www, trailing slash, 404)
 
+**Parked items:** the report ends with **Parked for later** (from `/atria:readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `/atria:readiness` but don't block on it unless an item is ⛔.
+
 ## 3. Full freeze, with approval
 
 Ask with AskUserQuestion:
 - **Freeze the whole site** (all URLs; HTTP only, no screenshots)
 - **Stop here**
 
-Then run without `--limit`. This is needed before launch: verification can only check URLs that were frozen. If screenshots will be wanted for the look step, add `--screenshots`.
+Then run without `--limit`. This is needed before launch: verification can only check URLs that were frozen. If screenshots will be wanted for the look step, add `--screenshots`. If it stops because it **needs a headless browser** (Playwright + Chromium), explain that this one-time setup downloads about 150 MB into `~/.atria/runtime` and ask with AskUserQuestion before running the exact command it printed. On yes, run it, then re-run the step.
 
 ## 4. Preserve-or-fix decisions
 
