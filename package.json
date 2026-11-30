@@ -2,11 +2,14 @@
   "name": "atria",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18.0" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "atria": "node packages/engine/src/cli.ts",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
-  }
+  },
+  "license": "Apache-2.0"
 }

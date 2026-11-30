@@ -6,3 +6,4 @@ dist/
 .claude/settings.local.json
 apps/web/.astro/
 .astro/
+.claude/
