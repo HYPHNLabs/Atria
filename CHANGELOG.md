@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.1 - 2026-11-30
+
+### Changed
+
+- Audits no longer show price estimates. The effort estimate is in hours only, in both the Markdown and HTML reports.
+- HTML reports use the final Atria mark.
+
+## 0.1.0 - 2026-11-30
 
 First release.
 

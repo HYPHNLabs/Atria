@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const VERSION = '0.1.0'; // kept in step with the plugin by scripts/version.mjs
+const VERSION = '0.1.1'; // kept in step with the plugin by scripts/version.mjs
 const PACKAGE = '@hyphnlabs/atria';
 const MIN_NODE = 22;
 

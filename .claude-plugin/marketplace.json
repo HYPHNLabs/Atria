@@ -11,7 +11,7 @@
       "name": "atria",
       "source": "./plugins/atria",
       "description": "Migration audit, readiness checklist and step-by-step WordPress to Astro migration on Cloudflare, with SEO freeze and URL-by-URL verification.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "development",
       "tags": ["wordpress", "astro", "cloudflare", "migration", "seo"],
       "homepage": "https://atria.hyphnlabs.com",
