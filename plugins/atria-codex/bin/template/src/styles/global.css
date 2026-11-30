@@ -1,0 +1,40 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@import "./tokens.css";
+
+/* Utilities map onto the site's tokens (src/styles/tokens.css). */
+@theme inline {
+  --color-primary: var(--atria-primary);
+  --color-on-primary: var(--atria-on-primary);
+  --color-ink: var(--atria-ink);
+  --color-muted: var(--atria-muted);
+  --color-line: var(--atria-line);
+  --color-surface: var(--atria-surface);
+  --color-ground: var(--atria-ground);
+  --font-heading: var(--atria-font-heading);
+  --font-body: var(--atria-font-body);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--atria-ground); color: var(--atria-ink); font-family: var(--atria-font-body); font-size: var(--atria-size-body); font-weight: var(--atria-weight-body); line-height: var(--atria-lh-body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--atria-font-heading); font-weight: var(--atria-weight-heading); line-height: var(--atria-lh-heading); letter-spacing: var(--atria-tracking-heading); }
+h1 { font-size: var(--atria-size-h1); }
+h2 { font-size: var(--atria-size-h2); }
+h3 { font-size: var(--atria-size-h3); }
+:focus-visible { outline: 2px solid var(--atria-primary); outline-offset: 2px; }
+
+.container-atria { width: 100%; max-width: var(--atria-container); margin-inline: auto; padding-inline: 20px; }
+.section-atria { padding-block: var(--atria-section-y); }
+
+/* Links that were buttons on the old site stay buttons. */
+a[data-atria-button] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.7em 1.4em; border-radius: var(--atria-radius-button); background: var(--atria-primary); color: var(--atria-on-primary) !important; text-decoration: none !important; font-weight: 600; transition: opacity .2s; }
+a[data-atria-button]:hover { opacity: .88; }
+
+.prose { --tw-prose-links: var(--atria-primary); --tw-prose-headings: var(--atria-ink); --tw-prose-body: var(--atria-ink); max-width: none; }
+.prose :where(h1, h2, h3) { font-family: var(--atria-font-heading); font-weight: var(--atria-weight-heading); }
+.prose :where(h2) { font-size: var(--atria-size-h2); }
+.prose :where(h1) { font-size: var(--atria-size-h1); }
+.prose img { border-radius: var(--atria-radius-card); }
+.prose iframe { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--atria-radius-card); }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -1,0 +1,15 @@
+---
+// Renders cleaned section/column HTML, swapping form markers for live forms.
+import Form from './Form.astro';
+import { site } from '../lib/site';
+interface Props { html: string }
+const parts = Astro.props.html.split(/<!--\s*atria:form\s+(\S+)\s*-->|<div data-atria-form="([^"]+)">[^<]*<\/div>/);
+const inline = (id?: string) => !!id && site.forms.find((f) => f.id === id)?.placement === 'content';
+const chunks: { html?: string; form?: string }[] = [];
+for (let i = 0; i < parts.length; i += 3) {
+  if (parts[i]) chunks.push({ html: parts[i] });
+  const id = parts[i + 1] ?? parts[i + 2];
+  if (inline(id)) chunks.push({ form: id });
+}
+---
+{chunks.map((c) => (c.form ? <Form id={c.form} /> : <Fragment set:html={c.html} />))}

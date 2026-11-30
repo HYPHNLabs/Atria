@@ -33,9 +33,13 @@ Then in the session: `/atria:audit example.com`
 ## Install from this repo (marketplace)
 
 ```
-/plugin marketplace add <local path>
+/plugin marketplace add HYPHNLabs/atria
 /plugin install atria@atria-marketplace
 ```
 
+From a local checkout, use its path instead of `HYPHNLabs/atria`.
+
 Requires Node 22+. Reports are written to `.atria/<host>/` in the current folder.
 The CLI in `bin/` is a bundle of `packages/engine`. Rebuild it with `pnpm --filter @atria/engine bundle`.
+
+The Codex package in `plugins/atria-codex` is generated from this folder. After changing anything here, run `pnpm build:codex` from the repo root.

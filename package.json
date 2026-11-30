@@ -9,7 +9,12 @@
   "scripts": {
     "atria": "node packages/engine/src/cli.ts",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "build:codex": "node scripts/build-codex.mjs",
+    "check:codex": "node scripts/build-codex.mjs --check",
+    "pack:codex": "node scripts/build-codex.mjs --zip"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "repository": "https://github.com/HYPHNLabs/atria",
+  "homepage": "https://atria.hyphnlabs.com"
 }

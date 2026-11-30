@@ -1,0 +1,67 @@
+---
+// One migrated section, rebuilt by role. Roles and content come from the
+// layout outline extracted from the old page; style comes from the tokens.
+import Html from '../Html.astro';
+export type SectionData = { index: number; role: string; heading: string | null; columns: number; images: number; buttons: number; background: boolean; bgImage: string | null; html: string; cols: string[]; spans?: number[]; style?: SectionStyle | null };
+type SectionStyle = { align: string; bg: string | null; padY: number; card: { bg: string; shadow: string; radius: string; padding: string; align: string } | null; iconMax: number | null };
+interface Props { s: SectionData; first: boolean }
+const { s, first } = Astro.props;
+const cols = s.cols.length > 1 ? s.cols : [];
+// Columns sit on a 12-track grid using the old builder's widths (7 + 5, or a
+// full-width 12 above four 3s); without stated widths they share equally.
+const spans = s.spans && s.spans.length === cols.length && s.spans.every((n) => n > 0) ? s.spans.map((n) => Math.max(1, Math.min(12, Math.round(n)))) : cols.map(() => Math.max(1, Math.floor(12 / cols.length)));
+// Backgrounds render as they were (decorative patterns included); no overlay guessing.
+const bg = s.bgImage ? `background-image:url('${s.bgImage}')` : undefined;
+const dark = false;
+const st = s.style ?? null;
+// Captured style (faithful mode) wins; otherwise sensible defaults per role.
+const tone = st ? '' : s.role === 'hero' || s.role === 'cta' || (s.background && !s.bgImage) ? 'bg-surface' : '';
+const vars = [
+  bg,
+  st?.bg ? `background-color:${st.bg}` : null,
+  st && st.padY > 0 ? `padding-block:${Math.round(st.padY / 2)}px` : null,
+  st?.card ? `--card-bg:${st.card.bg};--card-shadow:${st.card.shadow};--card-radius:${st.card.radius};--card-pad:${st.card.padding};--card-align:${st.card.align}` : null,
+  st?.iconMax ? `--icon-max:${st.iconMax}px` : null,
+].filter(Boolean).join(';') || undefined;
+const centered = st?.align === 'center';
+---
+{s.role === 'hero' ? (
+  <section data-section={s.role} class:list={['section-atria bg-cover bg-center', tone, dark && 'text-white']} style={vars}>
+    <div class:list={['container-atria grid items-center gap-[var(--atria-gap)] grid-12', !cols.length && 'max-w-3xl text-center']}>
+      {cols.length ? cols.map((c, i) => <div class:list={['prose prose-lg', i > 0 && 'hero-media']} style={`--span:${spans[i]}`}><Html html={c} /></div>) : <div class="prose prose-lg mx-auto"><Html html={s.html} /></div>}
+    </div>
+  </section>
+) : s.role === 'gallery' && !cols.length ? (
+  <section data-section={s.role} class="section-atria">
+    <div class="container-atria prose prose-lg gallery-atria"><Html html={s.html} /></div>
+  </section>
+) : s.role === 'cta' ? (
+  <section data-section={s.role} class:list={['section-atria bg-cover bg-center', tone, dark && 'text-white']} style={vars}>
+    <div class:list={['container-atria max-w-3xl text-center prose prose-lg', dark && 'prose-invert']}><Html html={s.html} /></div>
+  </section>
+) : cols.length ? (
+  <section data-section={s.role} class:list={['section-atria', s.background && 'bg-surface bg-cover bg-center', dark && 'text-white']} style={vars}>
+    <div class:list={['container-atria grid gap-[var(--atria-gap)] grid-12', centered && 'text-center', st?.card && 'has-cards', st?.iconMax && 'has-icons']}>
+      {cols.map((c, i) => <div class:list={['prose', st?.card && spans[i] < 12 && 'card']} style={`--span:${spans[i]}`}><Html html={c} /></div>)}
+    </div>
+  </section>
+) : (
+  <section data-section={s.role} class:list={['section-atria', s.background && 'bg-surface bg-cover bg-center', dark && 'text-white', !first && s.role === 'text' && 'pt-0']} style={vars}>
+    <div class:list={['container-atria prose prose-lg', s.role === 'text' && 'max-w-3xl', dark && 'prose-invert']}><Html html={s.html} /></div>
+  </section>
+)}
+
+<style>
+  .grid-12 > * { min-width: 0; }
+  .card { background: var(--card-bg); box-shadow: var(--card-shadow); border-radius: var(--card-radius); padding: var(--card-pad, 32px); text-align: var(--card-align, inherit); }
+  .grid-12.has-icons :global(img) { max-width: var(--icon-max); }
+  .text-center :global(img) { margin-inline: auto; }
+  @media (min-width: 768px) { .grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); } .grid-12 > * { grid-column: span var(--span, 12); } }
+  .hero-media :global(img) { margin: 0; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .35); }
+  .gallery-atria :global(p:has(> img + img)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--atria-gap); }
+  .gallery-atria :global(img) { margin: 0; height: auto; }
+  [data-section] :global(img) { max-width: 100%; height: auto; }
+  .grid-12 :global(img:only-child) { margin-inline: auto; }
+  [data-section] :global(p:has(> a[data-atria-button])) { display: flex; flex-wrap: wrap; gap: 12px; }
+  [data-section='hero'] :global(.text-center p:has(> a[data-atria-button])), [data-section='cta'] :global(p:has(> a[data-atria-button])) { justify-content: center; }
+</style>
