@@ -26,7 +26,7 @@ Run:
 
 It prints progress, then where the report was written: `.atria/<host>/reports/audit.md` (plus `.html` and `.json`) in the current folder. Then read `.atria/<host>/reports/audit.json`.
 
-If the command fails because Node is missing or older than 22, tell the user to install Node 22+ and stop.
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 If it stops because **robots.txt asks crawlers not to read the site**, explain that Atria respects robots.txt. Ask with AskUserQuestion whether this is their own site, hidden on purpose (for example WordPress's "Discourage search engines" setting, or a site still in progress). Only if they confirm, re-run with `--ignore-robots`; the choice is remembered for later steps. Otherwise stop. Pages that robots.txt disallows on an otherwise open site are left out and listed in the findings.
 

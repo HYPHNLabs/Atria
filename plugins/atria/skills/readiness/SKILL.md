@@ -69,6 +69,8 @@ When the walk is done (or the user stops), record it in the migration manifest:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" readiness "<site>"
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 This checks the file, copies the answers and parked items into `.atria/<host>/manifest.json`, and writes `.atria/<host>/reports/readiness.md`. Every later step re-reads it, and every later report ends with a **Parked for later** section. If it reports that an answer looked like a password, key or token, the answer was not recorded: remove it from `readiness.json`, tell the user to rotate that secret, and run the command again. If it says the file doesn't match the expected shape, fix the JSON and re-run.
 
 ## 4. Summarise and offer the next step

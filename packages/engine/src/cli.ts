@@ -53,6 +53,7 @@ function usage(code = 1): never {
   build <url> [--out <dir>] [--no-uploads] [--reset-template]
                                       generate the Astro site (keeps refined components)
   run <url>                           audit + extract + baseline
+  --version                           print the CLI version
 
 Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria
          --ignore-robots   read a site whose robots.txt blocks crawlers; only for the owner's
@@ -60,6 +61,12 @@ Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria
   process.exit(code);
 }
 
+// Set by the npm package build (packages/cli/scripts/bundle.mjs); a source checkout reports "source".
+declare const __ATRIA_VERSION__: string | undefined;
+if (command === '--version' || command === '-v') {
+  console.log(typeof __ATRIA_VERSION__ === 'string' ? __ATRIA_VERSION__ : 'source');
+  process.exit(0);
+}
 if (!command || command === '--help' || command === 'help') usage(0);
 if (!target) usage();
 if (flag('concurrency')) setConcurrency(Number(flag('concurrency')));

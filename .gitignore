@@ -7,3 +7,6 @@ dist/
 apps/web/.astro/
 .astro/
 .claude/
+packages/cli/LICENSE
+packages/cli/NOTICE
+packages/cli/*.tgz

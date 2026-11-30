@@ -24,13 +24,13 @@ import type { Design } from '../look/capture.ts';
 import type { FeaturePlan } from '../features/plan.ts';
 import { readDeploySettings } from '../deploy/index.ts';
 
-// The Astro starter: next to the bundled CLI in the plugin (bin/template), or
-// packages/template in a source checkout. ATRIA_TEMPLATE overrides both.
+// The Astro starter: next to the bundled CLI in the npm package (dist/template),
+// or packages/template in a source checkout. ATRIA_TEMPLATE overrides both.
 const HERE = dirname(fileURLToPath(import.meta.url));
 export function templateDir(): string {
   const candidates = [process.env.ATRIA_TEMPLATE, resolve(HERE, 'template'), resolve(HERE, '../../../template')].filter((c): c is string => Boolean(c));
   const found = candidates.find((c) => existsSync(join(c, 'package.json')) && existsSync(join(c, 'worker', 'index.ts')));
-  if (!found) throw new Error(`Atria's site template is missing (looked in ${candidates.join(', ')}). Reinstall the plugin, or set ATRIA_TEMPLATE.`);
+  if (!found) throw new Error(`Atria's site template is missing (looked in ${candidates.join(', ')}). Reinstall Atria, or set ATRIA_TEMPLATE.`);
   return found;
 }
 
@@ -59,10 +59,16 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
   await mkdir(out, { recursive: true });
   // Template files are copied once: components refined during the look step
   // are the customer's code and must survive rebuilds (--reset-template overwrites).
-  await cp(TEMPLATE, out, { recursive: true, force: Boolean(opts.resetTemplate), errorOnExist: false, filter: (src) => !/(^|\/)(node_modules|dist|\.astro|\.wrangler)(\/|$)/.test(src) });
+  // The filter looks only below the template folder: the npm package keeps it
+  // under node_modules/.../dist/template.
+  const skip = (src: string) => /(^|\/)(node_modules|dist|\.astro|\.wrangler)(\/|$)/.test(src.slice(TEMPLATE.length)) || src === join(TEMPLATE, 'gitignore');
+  await cp(TEMPLATE, out, { recursive: true, force: Boolean(opts.resetTemplate), errorOnExist: false, filter: (src) => !skip(src) });
   // The Worker and .gitignore are Atria's plumbing (staging noindex, secrets kept
   // out of git), not the customer's design, so they always follow the template.
-  for (const f of ['worker/index.ts', '.gitignore']) await cp(join(TEMPLATE, f), join(out, f), { force: true });
+  // npm drops files named .gitignore, so the published template ships it as `gitignore`.
+  await cp(join(TEMPLATE, 'worker/index.ts'), join(out, 'worker/index.ts'), { force: true });
+  const gitignore = existsSync(join(TEMPLATE, '.gitignore')) ? '.gitignore' : 'gitignore';
+  await cp(join(TEMPLATE, gitignore), join(out, '.gitignore'), { force: true });
   await rm(join(out, 'src/content'), { recursive: true, force: true });
   await rm(join(out, 'src/data/sections'), { recursive: true, force: true });
   await mkdir(join(out, 'src/data/sections'), { recursive: true });

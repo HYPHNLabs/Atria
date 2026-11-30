@@ -5,7 +5,7 @@ description: Prove the new site matches the old one before launch. Compares the 
 
 <!-- Generated from plugins/atria/skills/verify/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: verify
 
@@ -16,8 +16,10 @@ The report is the proof the owner (or their client) gets: nothing changed by acc
 Arguments: the site address the user gave (with any options they added). The staging URL is the second argument, or `stagingUrl` in `.atria/<host>/deploy.json`. Before a staging deploy, a local `npx wrangler dev --env staging` in the site folder (`http://127.0.0.1:8787`) works too; pass `--staging` for it.
 
 ```bash
-"<plugin-root>/bin/atria" verify "<site>" --candidate "<staging-url>" --md
+node "<skill-dir>/scripts/atria.mjs" verify "<site>" --candidate "<staging-url>" --md
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 The recorded staging URL is checked in staging mode automatically: its noindex header and blocking robots.txt are expected, and their absence is a failure. Add `--no-screenshots` for a quick re-run after small fixes. The URLs checked are the ones frozen by `$atria-seo` (a sample if it was scoped).
 

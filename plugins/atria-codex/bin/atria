@@ -1,4 +1,0 @@
-#!/bin/sh
-# Atria CLI bundled with the plugin. Needs Node 22+.
-DIR="$(cd "$(dirname "$0")" && pwd)"
-exec node "$DIR/atria.mjs" "$@"

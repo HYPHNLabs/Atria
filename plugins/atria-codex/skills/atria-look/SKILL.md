@@ -5,7 +5,7 @@ description: Rebuild a WordPress site's look and feel in Astro. Reads the live d
 
 <!-- Generated from plugins/atria/skills/look/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: rebuild the look and feel
 
@@ -28,8 +28,10 @@ Ask the user, unless the argument already says:
 Run:
 
 ```bash
-"<plugin-root>/bin/atria" look "<site>" --mode <mode>
+node "<skill-dir>/scripts/atria.mjs" look "<site>" --mode <mode>
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages.
 
@@ -49,7 +51,7 @@ Ask whether anything looks wrong, for example a wrong primary colour. Tokens liv
 ## 4. Build a sample
 
 ```bash
-"<plugin-root>/bin/atria" build "<site>"
+node "<skill-dir>/scripts/atria.mjs" build "<site>"
 cd .atria/<host>/site && pnpm install && npx astro build && npx astro preview --port 4330
 ```
 
@@ -58,7 +60,7 @@ Builder pages render section by section, using `src/components/sections/Section.
 ## 5. Compare and refine, section by section
 
 ```bash
-"<plugin-root>/bin/atria" look-compare "<site>" --candidate http://localhost:4330
+node "<skill-dir>/scripts/atria.mjs" look-compare "<site>" --candidate http://localhost:4330
 ```
 
 Read `reports/look-compare.md`. For each section below about 85% match, open the old and new screenshots and fix the cause:

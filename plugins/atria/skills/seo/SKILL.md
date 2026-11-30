@@ -30,6 +30,8 @@ Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" seo "<site>" --limit 10 [--redirects <csv>] [--gsc <csv>]
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 Read `.atria/<host>/reports/seo.md` and summarise it:
 - URLs frozen (live, redirecting, gone)
 - redirects to carry over

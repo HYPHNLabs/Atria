@@ -8,13 +8,16 @@
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "atria": "node packages/engine/src/cli.ts",
+    "bundle": "pnpm --filter @hyphnlabs/atria bundle",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "version:check": "node scripts/version.mjs --check",
+    "version:set": "node scripts/version.mjs",
     "build:codex": "node scripts/build-codex.mjs",
     "check:codex": "node scripts/build-codex.mjs --check",
     "pack:codex": "node scripts/build-codex.mjs --zip"
   },
   "license": "Apache-2.0",
-  "repository": "https://github.com/HYPHNLabs/atria",
+  "repository": "https://github.com/HYPHNLabs/Atria",
   "homepage": "https://atria.hyphnlabs.com"
 }

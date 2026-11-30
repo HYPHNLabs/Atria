@@ -5,7 +5,7 @@ description: Extract a WordPress site's content for migration (pages, posts, cus
 
 <!-- Generated from plugins/atria/skills/extract/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: extract content
 
@@ -45,8 +45,10 @@ Follow its checks in step 4.
 Run:
 
 ```bash
-"<plugin-root>/bin/atria" extract "<site>" --limit 6 [--wxr <path>]
+node "<skill-dir>/scripts/atria.mjs" extract "<site>" --limit 6 [--wxr <path>]
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 `--limit 6` takes the audit's sample pages first, so every template and builder is covered. Use `--only /path/,/other/` to target specific pages.
 

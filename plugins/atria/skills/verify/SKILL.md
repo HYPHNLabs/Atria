@@ -18,6 +18,8 @@ Arguments: `$ARGUMENTS`. The staging URL is the second argument, or `stagingUrl`
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" verify "<site>" --candidate "<staging-url>" --md
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 The recorded staging URL is checked in staging mode automatically: its noindex header and blocking robots.txt are expected, and their absence is a failure. Add `--no-screenshots` for a quick re-run after small fixes. The URLs checked are the ones frozen by `/atria:seo` (a sample if it was scoped).
 
 If it says there is no baseline, run `/atria:seo <site>` first.

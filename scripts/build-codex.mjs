@@ -15,10 +15,14 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { versionProblems } from './version.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'plugins/atria');
 const OUT_REL = 'plugins/atria-codex';
+// The launcher that runs the pinned @hyphnlabs/atria from npm. OpenAI's plugin ZIP documents only skills/,
+// mcp.json and assets/, so instead of bin/ each Codex skill carries its own copy in scripts/.
+const LAUNCHER = join(SRC, 'bin/atria.mjs');
 const args = new Set(process.argv.slice(2));
 
 // Skill-level listing text for agents/openai.yaml. The skill instructions themselves come from SKILL.md.
@@ -36,13 +40,12 @@ const SKILL_TITLES = {
 
 const PREAMBLE = (action) => `<!-- Generated from plugins/atria/skills/${action}/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** \`<plugin-root>\` is the Atria plugin folder, two levels above this SKILL.md; it contains \`bin/atria\` (needs Node 22+). \`<skill-dir>\` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** \`<skill-dir>\` is the folder that holds this SKILL.md; use its absolute path in commands. \`<skill-dir>/scripts/atria.mjs\` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 `;
 
 // Claude Code-specific tokens and their Codex equivalents. Order matters.
 const REWRITES = [
-  [/"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/atria"/g, '"<plugin-root>/bin/atria"'],
-  [/\$\{CLAUDE_PLUGIN_ROOT\}/g, '<plugin-root>'],
+  [/"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/atria"/g, 'node "<skill-dir>/scripts/atria.mjs"'],
   [/\$\{CLAUDE_SKILL_DIR\}/g, '<skill-dir>'],
   [/"\$ARGUMENTS"/g, '"<site>"'],
   [/The site is `\$ARGUMENTS`\. If it is empty,/g, 'The site is the address the user gave, with any options they added. If they gave none,'],
@@ -128,6 +131,10 @@ function build(outDir) {
       else cpSync(join(srcDir, rel), to);
     }
 
+    if (existsSync(join(srcDir, 'scripts/atria.mjs'))) throw new Error(`${file}: scripts/atria.mjs is reserved for the Codex launcher`);
+    mkdirSync(join(dstDir, 'scripts'), { recursive: true });
+    cpSync(LAUNCHER, join(dstDir, 'scripts/atria.mjs'));
+
     const [display, short] = SKILL_TITLES[action] ?? [`Atria: ${action}`, `Atria ${action} step`];
     // Claude Code hides these skills from the model (disable-model-invocation) so they run only on /atria:<action>.
     // Codex drops a skill with allow_implicit_invocation: false from the model's skill list entirely, which would
@@ -142,7 +149,6 @@ function build(outDir) {
     );
   }
 
-  cpSync(join(SRC, 'bin'), join(outDir, 'bin'), { recursive: true });
   cpSync(join(SRC, 'assets'), join(outDir, 'assets'), { recursive: true });
   for (const f of ['LICENSE', 'NOTICE']) cpSync(join(ROOT, f), join(outDir, f));
 
@@ -150,7 +156,7 @@ function build(outDir) {
     displayName: 'Atria',
     shortDescription: 'WordPress to Astro migration',
     longDescription:
-      'Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at a time: audit, readiness checklist, content extraction, SEO freeze and redirect plan, look and feel, interactive features (forms, newsletter, popups, search, analytics), private staging deploy, URL-by-URL verification against the original, and an owner-followed go-live guide. Every step asks before it changes anything, and the live site and DNS are never touched. Runs locally with the bundled atria CLI (Node 22+), so it needs a local agent such as Codex with shell access.',
+      'Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at a time: audit, readiness checklist, content extraction, SEO freeze and redirect plan, look and feel, interactive features (forms, newsletter, popups, search, analytics), private staging deploy, URL-by-URL verification against the original, and an owner-followed go-live guide. Every step asks before it changes anything, and the live site and DNS are never touched. Runs locally with the atria CLI (Node 22+, downloaded from npm on first use), so it needs a local agent such as Codex with shell access.',
     developerName: claude.author.name,
     category: 'Developer Tools',
     capabilities: ['Interactive', 'Read', 'Write'],
@@ -213,7 +219,7 @@ Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at
 
 ${actions.map((a) => `- \`$atria-${a}\`: ${SKILL_TITLES[a]?.[1] ?? a}`).join('\n')}
 
-Every step asks before it changes anything. Reports are written to \`.atria/<host>/\` in the current folder. Needs Node 22+.
+Every step asks before it changes anything. Reports are written to \`.atria/<host>/\` in the current folder. Needs Node 22+; the first run downloads the Atria CLI (\`@hyphnlabs/atria\` on npm), so it needs internet once.
 
 Install and full documentation: ${claude.repository}#readme. Licensed under Apache-2.0 (see LICENSE and NOTICE).
 `,
@@ -237,6 +243,11 @@ function diffTrees(a, b) {
 
 const outDir = join(ROOT, OUT_REL);
 if (args.has('--check')) {
+  const drift = versionProblems();
+  if (drift.length) {
+    console.error(`Versions have drifted. Run: node scripts/version.mjs <version>\n  ${drift.join('\n  ')}`);
+    process.exit(1);
+  }
   const tmp = mkdtempSync(join(tmpdir(), 'atria-codex-'));
   try {
     build(tmp);

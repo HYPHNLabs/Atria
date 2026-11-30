@@ -5,7 +5,7 @@ description: Walk through an Atria audit's readiness checklist with the user (Gi
 
 <!-- Generated from plugins/atria/skills/readiness/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: readiness
 
@@ -67,8 +67,10 @@ Save after each answer, so stopping halfway keeps progress. Use `not-needed` for
 When the walk is done (or the user stops), record it in the migration manifest:
 
 ```bash
-"<plugin-root>/bin/atria" readiness "<site>"
+node "<skill-dir>/scripts/atria.mjs" readiness "<site>"
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 This checks the file, copies the answers and parked items into `.atria/<host>/manifest.json`, and writes `.atria/<host>/reports/readiness.md`. Every later step re-reads it, and every later report ends with a **Parked for later** section. If it reports that an answer looked like a password, key or token, the answer was not recorded: remove it from `readiness.json`, tell the user to rotate that secret, and run the command again. If it says the file doesn't match the expected shape, fix the JSON and re-run.
 

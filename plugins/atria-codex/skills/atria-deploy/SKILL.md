@@ -5,7 +5,7 @@ description: Put the rebuilt site on a private Cloudflare staging URL, hidden fr
 
 <!-- Generated from plugins/atria/skills/deploy/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: deploy to staging
 
@@ -22,8 +22,10 @@ The goal is a staging URL the owner can click through, identical to what will go
 The site is the address the user gave, with any options they added. Run:
 
 ```bash
-"<plugin-root>/bin/atria" deploy "<site>"
+node "<skill-dir>/scripts/atria.mjs" deploy "<site>"
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 Read `.atria/<host>/reports/deploy.md`. Go through every ⛔ and ⬜ with the owner, including parked readiness items at the end of the report (a parked GitHub or Cloudflare item blocks this step):
 

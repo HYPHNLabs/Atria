@@ -5,7 +5,7 @@ description: A step-by-step go-live guide for the owner, written for their site.
 
 <!-- Generated from plugins/atria/skills/launch/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: launch
 
@@ -16,8 +16,10 @@ Going live is the owner's move. This skill gives them a guide written for their 
 The site is the address the user gave, with any options they added. Run:
 
 ```bash
-"<plugin-root>/bin/atria" launch "<site>"
+node "<skill-dir>/scripts/atria.mjs" launch "<site>"
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 It writes `.atria/<host>/reports/launch.md` and `.html`, filled in with the Worker name, repository, secrets, sitemaps, and whether the domain is already on Cloudflare.
 
@@ -45,7 +47,7 @@ When the owner says the domain points at the new site:
 
 ```bash
 curl -sI https://<domain>/ | head -5
-"<plugin-root>/bin/atria" verify "<site>" --candidate "https://<domain>" --md
+node "<skill-dir>/scripts/atria.mjs" verify "<site>" --candidate "https://<domain>" --md
 ```
 
 The response should come from Cloudflare with no `X-Robots-Tag: noindex`. Verification now runs in live mode: robots.txt must allow crawling and canonicals must use the live domain. If anything blocks, explain it and the rollback in the guide ("If something goes wrong"), and let the owner decide.

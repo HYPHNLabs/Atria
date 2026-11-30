@@ -39,7 +39,8 @@ Then in the session: `/atria:audit example.com`
 
 From a local checkout, use its path instead of `HYPHNLabs/atria`.
 
-Requires Node 22+. Reports are written to `.atria/<host>/` in the current folder.
-The CLI in `bin/` is a bundle of `packages/engine`. Rebuild it with `pnpm --filter @atria/engine bundle`.
+Requires Node 22+. The first run downloads the Atria CLI ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria) on npm, about 800 kB), so it needs internet once; later runs use npm's cache. Reports are written to `.atria/<host>/` in the current folder.
+
+`bin/atria` is a small launcher that runs the pinned version of that package with `npx`. To use a local build instead, set `ATRIA_CLI` (see CONTRIBUTING.md in the repository).
 
 The Codex package in `plugins/atria-codex` is generated from this folder. After changing anything here, run `pnpm build:codex` from the repo root.

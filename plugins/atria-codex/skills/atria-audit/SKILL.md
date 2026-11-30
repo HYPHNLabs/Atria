@@ -5,7 +5,7 @@ description: Audit a WordPress site for migration to Astro on Cloudflare. Report
 
 <!-- Generated from plugins/atria/skills/audit/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: migration audit
 
@@ -22,12 +22,12 @@ Only audit a site the user owns or manages, or has permission to audit. If they 
 Run:
 
 ```bash
-"<plugin-root>/bin/atria" audit "<site>"
+node "<skill-dir>/scripts/atria.mjs" audit "<site>"
 ```
 
 It prints progress, then where the report was written: `.atria/<host>/reports/audit.md` (plus `.html` and `.json`) in the current folder. Then read `.atria/<host>/reports/audit.json`.
 
-If the command fails because Node is missing or older than 22, tell the user to install Node 22+ and stop.
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 If it stops because **robots.txt asks crawlers not to read the site**, explain that Atria respects robots.txt. Ask the user whether this is their own site, hidden on purpose (for example WordPress's "Discourage search engines" setting, or a site still in progress). Only if they confirm, re-run with `--ignore-robots`; the choice is remembered for later steps. Otherwise stop. Pages that robots.txt disallows on an otherwise open site are left out and listed in the findings.
 
