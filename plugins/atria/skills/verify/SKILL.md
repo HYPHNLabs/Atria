@@ -3,7 +3,6 @@ name: verify
 description: Prove the new site matches the old one before launch. Compares the staging site, URL by URL, with the search footprint frozen in /atria:seo. Checks status codes, redirects, titles, descriptions, canonicals, structured data, internal links, images, content, sitemaps, feeds and 404s, and gives a migration confidence score out of 100. Every difference is either fixed or approved by the owner with a reason. Run after /atria:deploy.
 argument-hint: "<site-url> [staging-url]"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria verify *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria build *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria extract *), Bash(pnpm build*), Bash(npx wrangler deploy --env staging*), Bash(curl *), Read, Write, Edit, AskUserQuestion
 ---
 
 # Atria: verify
@@ -14,11 +13,13 @@ The report is the proof the owner (or their client) gets: nothing changed by acc
 
 Arguments: `$ARGUMENTS`. The staging URL is the second argument, or `stagingUrl` in `.atria/<host>/deploy.json`. Before a staging deploy, a local `npx wrangler dev --env staging` in the site folder (`http://127.0.0.1:8787`) works too; pass `--staging` for it.
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" verify "<site>" --candidate "<staging-url>" --md
+npx -y @hyphnlabs/atria@0.1.1 verify "<site>" --candidate "<staging-url>" --md
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 The recorded staging URL is checked in staging mode automatically: its noindex header and blocking robots.txt are expected, and their absence is a failure. Add `--no-screenshots` for a quick re-run after small fixes. The URLs checked are the ones frozen by `/atria:seo` (a sample if it was scoped).
 
@@ -40,8 +41,8 @@ The HTML report (path in the output) has the full per-URL table and screenshot d
 Go through the blocking groups first, one at a time. For each, ask the owner with AskUserQuestion:
 
 - **Fix** (default when the old behaviour was right). Typical fixes:
-  - missing page → `atria extract <site> --only <path>`, then `atria build <site>`
-  - missing images → `atria build <site>` without `--no-uploads`
+  - missing page → `npx -y @hyphnlabs/atria@0.1.1 extract <site> --only <path>`, then `npx -y @hyphnlabs/atria@0.1.1 build <site>`
+  - missing images → `npx -y @hyphnlabs/atria@0.1.1 build <site>` without `--no-uploads`
   - title, meta, canonical or heading → the content file or the component that renders it
   - redirects → `seo.json` decisions, then rebuild
 - **Approve** (the change is intended, e.g. a dropped page, a merged heading, a cleaned-up title). Add a rule to `.atria/<host>/allowlist.json` with the owner's reason in their words:

@@ -19,7 +19,7 @@
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
     "prepack": "node scripts/bundle.mjs",
-    "test": "node --test test/launcher.test.mjs"
+    "test": "node --test test/cli.test.mjs"
   },
   "keywords": [
     "wordpress",

@@ -5,7 +5,7 @@ description: Extract a WordPress site's content for migration (pages, posts, cus
 
 <!-- Generated from plugins/atria/skills/extract/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: extract content
 
@@ -42,13 +42,15 @@ Follow its checks in step 4.
 
 ## 3. Sample run
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask the user whether to go ahead, and stop if they say no.
+
 Run:
 
 ```bash
-node "<skill-dir>/scripts/atria.mjs" extract "<site>" --limit 6 [--wxr <path>]
+npx -y @hyphnlabs/atria@0.1.1 extract "<site>" --limit 6 [--wxr <path>]
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 `--limit 6` takes the audit's sample pages first, so every template and builder is covered. Use `--only /path/,/other/` to target specific pages.
 

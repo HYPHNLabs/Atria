@@ -10,7 +10,7 @@ Don't put a vulnerability or real private data in a public issue. Use GitHub Pri
 
 ## What Atria does on your machine
 
-- It runs locally as a Claude Code or Codex plugin. The plugin holds only a small launcher; the `atria` CLI is the npm package [`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria), which the launcher runs at the exact version the plugin pins (through `npx`, from the npm registry, on first use). It needs Node 22+.
+- It runs locally as a Claude Code or Codex plugin. The plugin holds only skills (Markdown); the `atria` CLI is the npm package [`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria), which each skill runs at an exact pinned version with `npx` (downloaded from the npm registry on first use, after the skill asks). It needs Node 22+.
 - The audit is read-only. It fetches a sample of public pages from the site you name.
 - Later steps fetch the site's public pages, sitemaps and feeds, and write working files to `.atria/<host>/` in the current folder.
 - The deploy step creates a private GitHub repository and a Cloudflare staging deployment hidden from search, each only after the owner says yes, using the owner's own `gh` and `wrangler` sign-ins.

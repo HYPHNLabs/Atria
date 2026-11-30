@@ -20,9 +20,8 @@ import { versionProblems } from './version.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'plugins/atria');
 const OUT_REL = 'plugins/atria-codex';
-// The launcher that runs the pinned @hyphnlabs/atria from npm. OpenAI's plugin ZIP documents only skills/,
-// mcp.json and assets/, so instead of bin/ each Codex skill carries its own copy in scripts/.
-const LAUNCHER = join(SRC, 'bin/atria.mjs');
+// The plugin icon. Claude's directory reads it from .claude-plugin/icon.png; Codex gets a copy in assets/.
+const ICON = join(SRC, '.claude-plugin/icon.png');
 const args = new Set(process.argv.slice(2));
 
 // Skill-level listing text for agents/openai.yaml. The skill instructions themselves come from SKILL.md.
@@ -40,12 +39,11 @@ const SKILL_TITLES = {
 
 const PREAMBLE = (action) => `<!-- Generated from plugins/atria/skills/${action}/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** \`<skill-dir>\` is the folder that holds this SKILL.md; use its absolute path in commands. \`<skill-dir>/scripts/atria.mjs\` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** \`<skill-dir>\` is the folder that holds this SKILL.md. The Atria CLI runs through \`npx\` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 `;
 
 // Claude Code-specific tokens and their Codex equivalents. Order matters.
 const REWRITES = [
-  [/"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/atria"/g, 'node "<skill-dir>/scripts/atria.mjs"'],
   [/\$\{CLAUDE_SKILL_DIR\}/g, '<skill-dir>'],
   [/"\$ARGUMENTS"/g, '"<site>"'],
   [/The site is `\$ARGUMENTS`\. If it is empty,/g, 'The site is the address the user gave, with any options they added. If they gave none,'],
@@ -122,7 +120,7 @@ function build(outDir) {
     mkdirSync(dstDir, { recursive: true });
     writeFileSync(join(dstDir, 'SKILL.md'), skill);
 
-    // Supporting files (references/, assets/, scripts/) are copied, with the same text rewrites for Markdown.
+    // Supporting files (references/, assets/) are copied, with the same text rewrites for Markdown.
     for (const rel of listFiles(srcDir)) {
       if (rel === 'SKILL.md') continue;
       const to = join(dstDir, rel);
@@ -130,10 +128,6 @@ function build(outDir) {
       if (rel.endsWith('.md')) writeFileSync(to, rewrite(readFileSync(join(srcDir, rel), 'utf8')));
       else cpSync(join(srcDir, rel), to);
     }
-
-    if (existsSync(join(srcDir, 'scripts/atria.mjs'))) throw new Error(`${file}: scripts/atria.mjs is reserved for the Codex launcher`);
-    mkdirSync(join(dstDir, 'scripts'), { recursive: true });
-    cpSync(LAUNCHER, join(dstDir, 'scripts/atria.mjs'));
 
     const [display, short] = SKILL_TITLES[action] ?? [`Atria: ${action}`, `Atria ${action} step`];
     // Claude Code hides these skills from the model (disable-model-invocation) so they run only on /atria:<action>.
@@ -149,7 +143,8 @@ function build(outDir) {
     );
   }
 
-  cpSync(join(SRC, 'assets'), join(outDir, 'assets'), { recursive: true });
+  mkdirSync(join(outDir, 'assets'), { recursive: true });
+  cpSync(ICON, join(outDir, 'assets/logo.png'));
   for (const f of ['LICENSE', 'NOTICE']) cpSync(join(ROOT, f), join(outDir, f));
 
   const iface = {

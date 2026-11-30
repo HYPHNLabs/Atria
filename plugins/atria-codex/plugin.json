@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "atria",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Audit a WordPress site for migration to Astro on Cloudflare, then migrate it step by step: readiness, extraction, SEO, look and feel, features, staging deploy, verification and a go-live guide. Every step asks before it changes anything.",
   "author": {
     "name": "HYPHN Labs",

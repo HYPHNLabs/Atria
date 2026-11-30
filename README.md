@@ -43,7 +43,7 @@ Reports and working files are written to `.atria/<host>/` in the folder you run 
 
 ## Requirements
 
-- Node.js 22 or newer, with internet access the first time you run a step. The plugin itself is only skills and a small launcher; the first run downloads the Atria CLI from npm ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria), about 800 kB, pinned to the plugin's version) and later runs use npm's cache.
+- Node.js 22 or newer, with internet access the first time you run a step. The plugin itself is only skills (Markdown). Each step runs the Atria CLI with `npx -y @hyphnlabs/atria@<version>`, which downloads it from npm the first time ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria), about 800 kB); later runs use npm's cache. Each step says what it will run and asks before running it.
 - For screenshots in the look and verify steps: a one-time headless browser setup (Playwright and Chromium, about 150 MB). The step prints the exact command and asks before running it.
 - For deploy and launch: a GitHub account (`gh` signed in) and a Cloudflare account (`wrangler` signed in).
 - Only audit or migrate sites you own or have permission to work on.
@@ -96,18 +96,19 @@ The skills need a shell and Node on your machine, so they're available in Codex 
 ## How it's built
 
 ```
-plugins/atria/          Claude Code plugin (source of truth): skills, CLI launcher, manifest
+plugins/atria/          Claude Code plugin (source of truth): skills, manifest, icon. Markdown, JSON and one PNG only
 plugins/atria-codex/    Codex package, generated from plugins/atria. Do not edit by hand
 packages/engine/        The engine behind the CLI (TypeScript)
 packages/cli/           The npm package @hyphnlabs/atria: the engine bundled into one file, plus the template
 packages/template/      The Astro + Cloudflare Worker site template
 scripts/build-codex.mjs Builds plugins/atria-codex
-scripts/version.mjs     Sets or checks the one version shared by the plugins and the npm package
+scripts/version.mjs     Sets or checks the plugin version and the CLI version the skills pin
+scripts/check-plugin.mjs Checks plugins/atria against the plugin directory's file and allowed-tools rules
 .claude-plugin/         Claude Code marketplace
 .agents/plugins/        Codex marketplace
 ```
 
-Both plugins use the same skill files. `scripts/build-codex.mjs` copies each `plugins/atria/skills/<action>` to `plugins/atria-codex/skills/atria-<action>`, rewrites the few Claude Code-specific parts (`/atria:<action>` becomes `$atria-<action>`, and the plugin path and question tool are replaced) and writes the Codex manifests from the Claude manifest. It fails if any Claude-only text is left, and CI fails if the generated package is out of date.
+Both plugins use the same skill files. `scripts/build-codex.mjs` copies each `plugins/atria/skills/<action>` to `plugins/atria-codex/skills/atria-<action>`, rewrites the few Claude Code-specific parts (`/atria:<action>` becomes `$atria-<action>`, and the arguments and question tool are replaced) and writes the Codex manifests from the Claude manifest. It fails if any Claude-only text is left, and CI fails if the generated package is out of date.
 
 ```bash
 pnpm build:codex     # regenerate plugins/atria-codex after changing plugins/atria
@@ -126,7 +127,7 @@ pnpm atria build <url>                            # generate .atria/<host>/site 
 pnpm atria verify <url> --candidate <staging-url>
 ```
 
-The plugins don't contain the CLI. `plugins/atria/bin/atria` is a launcher that runs `npx -y @hyphnlabs/atria@<plugin version>`; the Codex package carries the same launcher in each skill's `scripts/` folder. `pnpm bundle` builds the npm package in `packages/cli/dist/`. To run the skills against a local build, set `ATRIA_CLI` (see [CONTRIBUTING.md](CONTRIBUTING.md)). Releases are described in [RELEASING.md](RELEASING.md).
+The plugins don't contain the CLI. Every skill runs it as `npx -y @hyphnlabs/atria@<version>`, with the version written out in the skill, in both the Claude Code plugin and the Codex package. `pnpm bundle` builds the npm package in `packages/cli/dist/`. To run the skills against a local build, see [CONTRIBUTING.md](CONTRIBUTING.md). Releases are described in [RELEASING.md](RELEASING.md).
 
 Tests: `pnpm test`.
 

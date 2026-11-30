@@ -1,5 +1,16 @@
 # Changelog
 
+The plugin version and the CLI (`@hyphnlabs/atria`) version move independently. Each entry says which one it is.
+
+## Plugin 0.1.2 - 2026-11-30 (CLI unchanged at 0.1.1)
+
+### Changed
+
+- The plugin is now only Markdown, JSON and its icon, to meet the Claude plugin directory's rules. The `bin/` launcher is gone: each skill runs `npx -y @hyphnlabs/atria@0.1.1` directly, says what it will download and asks before running it.
+- Skills no longer pre-approve any tools (`allowed-tools` removed), so Claude Code asks before every command.
+- The icon moved to `.claude-plugin/icon.png`.
+- The Codex package runs the same `npx` command; the per-skill `scripts/atria.mjs` launcher is gone.
+
 ## 0.1.1 - 2026-11-30
 
 ### Changed

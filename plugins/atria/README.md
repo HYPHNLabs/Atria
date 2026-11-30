@@ -39,8 +39,8 @@ Then in the session: `/atria:audit example.com`
 
 From a local checkout, use its path instead of `HYPHNLabs/atria`.
 
-Requires Node 22+. The first run downloads the Atria CLI ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria) on npm, about 800 kB), so it needs internet once; later runs use npm's cache. Reports are written to `.atria/<host>/` in the current folder.
+Requires Node 22+. This plugin contains only skills. Each step runs the Atria CLI with `npx -y @hyphnlabs/atria@<version>` (the exact version is written in each skill), which downloads [`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria) from npm the first time (about 800 kB); later runs use npm's cache. Each step tells you what it will run and asks first, and Claude Code asks for permission before every command. Reports are written to `.atria/<host>/` in the current folder.
 
-`bin/atria` is a small launcher that runs the pinned version of that package with `npx`. To use a local build instead, set `ATRIA_CLI` (see CONTRIBUTING.md in the repository).
+To run the skills against a local build of the CLI, see CONTRIBUTING.md in the repository.
 
 The Codex package in `plugins/atria-codex` is generated from this folder. After changing anything here, run `pnpm build:codex` from the repo root.

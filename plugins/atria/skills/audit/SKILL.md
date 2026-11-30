@@ -3,7 +3,6 @@ name: audit
 description: Audit a WordPress site for migration to Astro on Cloudflare. Reports what is on the site, what is missing or at risk, what the migration will take, and a readiness checklist, then asks whether to stop or continue. Read-only.
 argument-hint: "<site-url>"
 disable-model-invocation: true
-allowed-tools: Bash(atria audit *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria audit *), Read, AskUserQuestion
 ---
 
 # Atria: migration audit
@@ -18,15 +17,17 @@ Only audit a site the user owns or manages, or has permission to audit. If they 
 
 ## 2. Run the audit
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
 Run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" audit "$ARGUMENTS"
+npx -y @hyphnlabs/atria@0.1.1 audit "$ARGUMENTS"
 ```
 
 It prints progress, then where the report was written: `.atria/<host>/reports/audit.md` (plus `.html` and `.json`) in the current folder. Then read `.atria/<host>/reports/audit.json`.
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 If it stops because **robots.txt asks crawlers not to read the site**, explain that Atria respects robots.txt. Ask with AskUserQuestion whether this is their own site, hidden on purpose (for example WordPress's "Discourage search engines" setting, or a site still in progress). Only if they confirm, re-run with `--ignore-robots`; the choice is remembered for later steps. Otherwise stop. Pages that robots.txt disallows on an otherwise open site are left out and listed in the findings.
 

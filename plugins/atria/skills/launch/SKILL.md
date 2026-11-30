@@ -3,7 +3,6 @@ name: launch
 description: A step-by-step go-live guide for the owner, written for their site. It covers connecting the GitHub repository to Cloudflare (with the exact field values), secrets, adding the domain, switching DNS, telling Google about the sitemaps, a 30-day watch plan, and how to roll back. Atria changes nothing itself; the owner follows the guide and Claude answers questions and checks the result. Run after /atria:verify passes.
 argument-hint: "<site-url>"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria launch *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria verify *), Bash(curl -sI *), Read
 ---
 
 # Atria: launch
@@ -12,13 +11,17 @@ Going live is the owner's move. This skill gives them a guide written for their 
 
 ## 1. Write the guide
 
-The site is `$ARGUMENTS`. Run:
+The site is `$ARGUMENTS`.
+
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
+Run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" launch "<site>"
+npx -y @hyphnlabs/atria@0.1.1 launch "<site>"
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 It writes `.atria/<host>/reports/launch.md` and `.html`, filled in with the Worker name, repository, secrets, sitemaps, and whether the domain is already on Cloudflare.
 
@@ -46,7 +49,7 @@ When the owner says the domain points at the new site:
 
 ```bash
 curl -sI https://<domain>/ | head -5
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" verify "<site>" --candidate "https://<domain>" --md
+npx -y @hyphnlabs/atria@0.1.1 verify "<site>" --candidate "https://<domain>" --md
 ```
 
 The response should come from Cloudflare with no `X-Robots-Tag: noindex`. Verification now runs in live mode: robots.txt must allow crawling and canonicals must use the live domain. If anything blocks, explain it and the rollback in the guide ("If something goes wrong"), and let the owner decide.

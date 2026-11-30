@@ -12,12 +12,12 @@ Atria audits WordPress sites and migrates them to Astro on Cloudflare. It works 
 
 ## Where things live
 
-- `plugins/atria/skills/<action>/SKILL.md`: the skills. They are the single source for both Claude Code and Codex.
+- `plugins/atria/skills/<action>/SKILL.md`: the skills. They are the single source for both Claude Code and Codex. Each one runs the CLI as `npx -y @hyphnlabs/atria@<version>`, written out in full, and asks before the first download.
+- `plugins/atria/` may hold only Markdown, JSON, YAML, text and images (the plugin directory refuses scripts, `bin/` and executables from organisations that aren't Verified), and skills must not use `allowed-tools` beyond Read, Grep, Glob and LS. `node scripts/check-plugin.mjs` checks this, and CI runs it.
 - `plugins/atria-codex/`: generated. Never edit it by hand. Run `pnpm build:codex` after any change under `plugins/atria/`.
 - `packages/engine/`: the engine behind the CLI.
-- `packages/cli/`: the npm package `@hyphnlabs/atria`, which bundles the engine and the template. `pnpm bundle` builds it into `packages/cli/dist/` (git-ignored). The plugins don't contain it; their launcher runs the pinned version from npm.
-- `plugins/atria/bin/atria.mjs`: that launcher. Set `ATRIA_CLI` to run a local build through it instead of npm (see below).
-- Versions: `packages/cli/package.json` is the single source. Change it only with `node scripts/version.mjs <version>`, which updates the plugin, the marketplace, the launcher pin and the Codex package together. See [RELEASING.md](RELEASING.md).
+- `packages/cli/`: the npm package `@hyphnlabs/atria`, which bundles the engine and the template. `pnpm bundle` builds it into `packages/cli/dist/` (git-ignored). The plugins don't contain it; the skills run the pinned version from npm.
+- Versions: the plugin version (`plugins/atria/.claude-plugin/plugin.json` and the marketplace entry) and the CLI version (`packages/cli/package.json`, pinned in every skill) move independently. Change them only with `node scripts/version.mjs plugin <version>` or `node scripts/version.mjs cli <version>`. See [RELEASING.md](RELEASING.md).
 - `packages/template/`: the Astro + Cloudflare Worker template the builder copies.
 
 ## Before you open a pull request
@@ -28,18 +28,26 @@ pnpm bundle
 pnpm test
 pnpm typecheck
 pnpm check:codex
+node scripts/version.mjs --check
+node scripts/check-plugin.mjs
 claude plugin validate --strict ./plugins/atria
 ```
 
-To try the skills against your local engine instead of the published CLI, point the launcher at it. Any of these work:
+To try the skills against your local CLI instead of the published one, install your build into the folder you test in. `npx` uses a matching version from the folder's `node_modules` before it downloads anything, and the version in `packages/cli/package.json` always equals the skills' pin (CI checks it), so the skills' own command runs your build unchanged:
 
 ```bash
-export ATRIA_CLI="$PWD/packages/engine/src/cli.ts"          # source, no build step
-export ATRIA_CLI="$PWD/packages/cli"                        # after pnpm bundle
-export ATRIA_CLI="$PWD/packages/cli/hyphnlabs-atria-<version>.tgz"  # after npm pack in packages/cli
+pnpm bundle
 ```
 
-Then start Claude Code with `claude --plugin-dir ./plugins/atria` from the same shell.
+```bash
+mkdir -p ~/atria-test && cd ~/atria-test && echo '{"private":true}' > package.json
+```
+
+```bash
+npm install --no-save /path/to/Atria/packages/cli
+```
+
+A folder install is a link, so re-running `pnpm bundle` updates it. To test the exact tarball instead, run `npm pack` in `packages/cli` and install the `.tgz`. Then start Claude Code from that folder with `claude --plugin-dir /path/to/Atria/plugins/atria`. To skip the build entirely, tell Claude to run `node /path/to/Atria/packages/engine/src/cli.ts` in place of the `npx` command.
 
 Test against a site you own or a local fixture. Never commit real site data, credentials or personal information; `.atria/` is git-ignored for that reason.
 
