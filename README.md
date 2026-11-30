@@ -10,18 +10,18 @@ Atria is a plugin for **Claude Code** and **Codex**. It runs on your own machine
 
 ## Why Atria
 
-- **Know before you move.** A read-only audit tells you what's on the site, what could break and what you need to have ready, before any work starts.
-- **Keep your search traffic.** Titles, descriptions, canonicals, schema, sitemaps and redirects are frozen first, so every old URL still works on the new site.
-- **Proof, not promises.** Verify compares staging with the original URL by URL and scores it out of 100. You fix or approve every difference.
-- **A faster, simpler site.** Static pages on Cloudflare, with forms, search and analytics rebuilt without WordPress plugins or a PHP host.
-- **You stay in control.** Every step asks first, staging is hidden from search, and going live is a guide you follow yourself.
+- The audit reads 5 to 15 sample pages and changes nothing. It lists what's on the site, what could break and what you'll need before any work starts.
+- Titles, descriptions, canonicals, schema, sitemaps and redirects are recorded first, so each old URL either stays the same on the new site or redirects to its new address.
+- The verify step compares staging with the original, URL by URL, and scores it out of 100. You fix or approve every difference before launch.
+- The new site is static pages on Cloudflare. Contact forms run on a Cloudflare Worker, search uses Pagefind, and analytics load only after visitors consent, so there are no WordPress plugins or PHP host left to update.
+- Staging is hidden from search engines, and going live is a guide you follow yourself. Atria never changes your DNS.
 
 ## Quick start
 
-1. Install the plugin (see [Claude Code](#install-in-claude-code) or [Codex](#install-in-codex) below).
+1. Install the plugin in [Claude Code](#install-in-claude-code) or [Codex](#install-in-codex), as described below.
 2. Open a new session in an empty folder.
 3. Run the audit: `/atria:audit example.com` in Claude Code, or `$atria-audit example.com` in Codex.
-4. Read the report in `.atria/<site>/reports/audit.html`, then carry on with the next step it suggests.
+4. Open the report at `.atria/<site>/reports/audit.html`, then go on to the next step it suggests.
 
 ## The steps
 
