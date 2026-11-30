@@ -1,14 +1,29 @@
 # Releasing Atria
 
-Atria ships three things that must always carry the same version:
+Atria ships three things:
 
 - the npm package `@hyphnlabs/atria` (`packages/cli`), which holds the CLI;
-- the Claude Code plugin (`plugins/atria`), whose launcher runs exactly that npm version through `npx`;
+- the Claude Code plugin (`plugins/atria`), whose skills run an exact version of that package with `npx -y @hyphnlabs/atria@<version>`, written out in each SKILL.md;
 - the Codex package (`plugins/atria-codex`), generated from the Claude Code plugin.
 
-`packages/cli/package.json` is the single source of the version. `node scripts/version.mjs --check` fails if the plugin manifest, the Claude marketplace entry or the launcher pin differ from it. CI runs that check, and `node scripts/build-codex.mjs --check` runs it too.
+There are two versions, and they move independently:
 
-Users install the plugins from `main`, and the launcher downloads the pinned version from npm. So **the npm package must be published before a version bump reaches `main`**; otherwise new installs fail with "not found on the npm registry".
+- **CLI version:** `packages/cli/package.json`. Every pin in `plugins/atria/skills/**/*.md` must equal it.
+- **Plugin version:** `plugins/atria/.claude-plugin/plugin.json`, its entry in `.claude-plugin/marketplace.json`, and the generated Codex manifests.
+
+`node scripts/version.mjs --check` fails if the marketplace entry differs from the plugin manifest, or any skill pin differs from the CLI version. `node scripts/version.mjs --check-published` also fails if that CLI version is not on npm. CI runs both, and `node scripts/build-codex.mjs --check` fails if the Codex copies differ.
+
+A plugin-only change (skill wording, manifest, icon) needs no npm release: bump the plugin version and merge. A CLI change needs an npm release, then a new pin, then a plugin bump so users receive it.
+
+Users install the plugins from `main`, and the skills download the pinned version from npm. So **the npm package must be published before a new pin reaches `main`**; otherwise new installs fail with "404 Not Found". The `--check-published` step in CI stops such a pull request.
+
+## Plugin-only release
+
+```bash
+node scripts/version.mjs plugin 0.1.3
+```
+
+This sets the plugin manifest and marketplace entry and regenerates `plugins/atria-codex`. Add a CHANGELOG entry, run the checks from step 2 below, merge, and tag `plugin-v0.1.3` if you want a marker. Resubmit to the plugin directories if they need a new review.
 
 ## One-time setup for the npm organisation owner
 
@@ -19,15 +34,19 @@ Users install the plugins from `main`, and the launcher downloads the pinned ver
 
 The first publish creates the package. After that, in the package settings on npmjs.com, set **Publishing access** to require two-factor authentication and disallow tokens. (Once publishing moves to GitHub Actions, the trusted publisher below still works with that setting.)
 
-## Release steps
+## CLI release steps
 
-1. **Bump the version once**, on a release branch:
+1. **Bump the CLI version and the plugin version**, on a release branch:
 
    ```bash
-   node scripts/version.mjs 0.2.0
+   node scripts/version.mjs cli 0.2.0
    ```
 
-   This writes the version to `packages/cli/package.json`, the plugin manifest, the marketplace entry and the launcher pin, then regenerates `plugins/atria-codex`. Add a section to `CHANGELOG.md`.
+   ```bash
+   node scripts/version.mjs plugin 0.2.0
+   ```
+
+   The first writes the version to `packages/cli/package.json` and every skill's `npx` pin; the second sets the plugin manifest and marketplace entry. Both regenerate `plugins/atria-codex`. Add a section to `CHANGELOG.md`. CI's `--check-published` step fails on this branch until step 4 is done; that is expected.
 
 2. **Build and check:**
 
@@ -37,6 +56,7 @@ The first publish creates the package. After that, in the package settings on np
    pnpm test
    pnpm typecheck
    node scripts/build-codex.mjs --check
+   node scripts/check-plugin.mjs
    claude plugin validate --strict plugins/atria
    ```
 
@@ -46,15 +66,7 @@ The first publish creates the package. After that, in the package settings on np
    cd packages/cli && npm pack --dry-run
    ```
 
-   Expect `dist/atria.mjs`, `dist/template/`, `LICENSE`, `NOTICE`, `README.md` and `package.json`, nothing else. To try the exact tarball through the plugin first:
-
-   ```bash
-   cd packages/cli && npm pack
-   ```
-
-   ```bash
-   ATRIA_CLI="$PWD/packages/cli/hyphnlabs-atria-0.2.0.tgz" plugins/atria/bin/atria --version
-   ```
+   Expect `dist/atria.mjs`, `dist/template/`, `LICENSE`, `NOTICE`, `README.md` and `package.json`, nothing else. To try the exact tarball through the skills first, run `npm pack` in `packages/cli` and install the `.tgz` into a test folder as described in CONTRIBUTING.md; the skills' `npx -y @hyphnlabs/atria@0.2.0` then runs it without the registry.
 
 4. **Publish to npm** from `packages/cli` (npm asks for the two-factor code; `prepack` rebuilds the bundle):
 
@@ -62,7 +74,7 @@ The first publish creates the package. After that, in the package settings on np
    cd packages/cli && npm publish
    ```
 
-   Then check it from a clean folder: `npx -y @hyphnlabs/atria@0.2.0 --version`.
+   Then check it from a clean folder: `npx -y @hyphnlabs/atria@0.2.0 --version`, and `node scripts/version.mjs --check-published`.
 
 5. **Merge the release branch into `main`** (CI must be green), then tag the merge commit:
 
@@ -82,7 +94,7 @@ The first publish creates the package. After that, in the package settings on np
 
    This writes `dist/atria-codex-0.2.0.zip`. Upload it where the directory asks for it. Claude Code users get the new version from the marketplace in this repository; resubmit to the Claude plugin directory if it needs a new review.
 
-If a published version is broken, publish a fixed patch version and release it the same way. Avoid `npm unpublish`: plugins pinned to the old version would stop working. `npm deprecate @hyphnlabs/atria@<version> "<reason>"` warns without breaking installs.
+If a published version is broken, publish a fixed patch version and release it the same way. Avoid `npm unpublish`: installed plugins pinned to the old version would stop working. `npm deprecate @hyphnlabs/atria@<version> "<reason>"` warns without breaking installs.
 
 ## Later: publish from GitHub Actions with provenance
 

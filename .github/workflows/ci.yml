@@ -16,8 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Plugin, marketplace, launcher and npm package versions match
+      - name: Plugin and marketplace versions match; every skill pins the npm package version
         run: node scripts/version.mjs --check
+      - name: The pinned CLI version is published on npm
+        run: node scripts/version.mjs --check-published
+      - name: Plugin passes the plugin directory's file and allowed-tools rules
+        run: node scripts/check-plugin.mjs
       - name: Codex package matches the Claude Code plugin
         run: node scripts/build-codex.mjs --check
       - name: Manifests are valid JSON
@@ -47,8 +51,12 @@ jobs:
       - name: Pack @hyphnlabs/atria (not published)
         working-directory: packages/cli
         run: npm pack --pack-destination "$RUNNER_TEMP"
-      - name: Plugin launcher runs the packed CLI
+      - name: The skills' npx command runs the packed CLI (offline, from a local install)
         run: |
-          export ATRIA_CLI="$(ls "$RUNNER_TEMP"/hyphnlabs-atria-*.tgz)"
-          test "$(plugins/atria/bin/atria --version)" = "$(node -p "require('./packages/cli/package.json').version")"
-          plugins/atria/bin/atria --help
+          version="$(node -p "require('./packages/cli/package.json').version")"
+          mkdir "$RUNNER_TEMP/site" && cd "$RUNNER_TEMP/site"
+          echo '{"private":true}' > package.json
+          npm install --no-save "$(ls "$RUNNER_TEMP"/hyphnlabs-atria-*.tgz)"
+          export npm_config_cache="$RUNNER_TEMP/empty-npm-cache"
+          test "$(npx --offline -y "@hyphnlabs/atria@$version" --version)" = "$version"
+          npx --offline -y "@hyphnlabs/atria@$version" --help

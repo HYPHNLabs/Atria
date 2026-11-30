@@ -5,7 +5,7 @@ description: Rebuild a WordPress site's interactive features for Astro on Cloudf
 
 <!-- Generated from plugins/atria/skills/features/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: rebuild features
 
@@ -13,13 +13,17 @@ Everything that *does* something on the old site must keep working on the new on
 
 ## 1. Plan
 
-The site is the address the user gave, with any options they added. Run:
+The site is the address the user gave, with any options they added.
+
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask the user whether to go ahead, and stop if they say no.
+
+Run:
 
 ```bash
-node "<skill-dir>/scripts/atria.mjs" features "<site>"
+npx -y @hyphnlabs/atria@0.1.1 features "<site>"
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 Read `.atria/<host>/reports/features.md` and summarise it for the owner:
 - **Forms:** which ones keep posting to their provider, and which need the site's Worker.
@@ -63,8 +67,10 @@ Re-run step 1 until "Still needed from you" is empty, or the remaining items are
 
 ## 3. Build and test, with nothing sent
 
+This runs `pnpm install`, which downloads the site's dependencies from npm (Astro, Wrangler, Tailwind CSS and Pagefind, with their own dependencies) into `.atria/<host>/site`. Unless the user already agreed in this conversation, say so and ask before running it.
+
 ```bash
-node "<skill-dir>/scripts/atria.mjs" build "<site>"
+npx -y @hyphnlabs/atria@0.1.1 build "<site>"
 cd .atria/<host>/site && printf 'FORM_DRY_RUN=1\n' > .dev.vars && pnpm install && pnpm build && npx wrangler dev --port 8787
 ```
 

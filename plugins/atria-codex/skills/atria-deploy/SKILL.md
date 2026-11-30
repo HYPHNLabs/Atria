@@ -5,7 +5,7 @@ description: Put the rebuilt site on a private Cloudflare staging URL, hidden fr
 
 <!-- Generated from plugins/atria/skills/deploy/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: deploy to staging
 
@@ -19,20 +19,24 @@ The goal is a staging URL the owner can click through, identical to what will go
 
 ## 1. Preflight
 
-The site is the address the user gave, with any options they added. Run:
+The site is the address the user gave, with any options they added.
+
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask the user whether to go ahead, and stop if they say no.
+
+Run:
 
 ```bash
-node "<skill-dir>/scripts/atria.mjs" deploy "<site>"
+npx -y @hyphnlabs/atria@0.1.1 deploy "<site>"
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 Read `.atria/<host>/reports/deploy.md`. Go through every ⛔ and ⬜ with the owner, including parked readiness items at the end of the report (a parked GitHub or Cloudflare item blocks this step):
 
 | Check | What to do |
 |---|---|
 | Form dry-run off | `rm .dev.vars` in the site folder. Dry-run mode must never be deployed. |
-| Local secrets kept out of git | Re-run `atria build <site>`; it refreshes `.gitignore`. |
+| Local secrets kept out of git | Re-run `npx -y @hyphnlabs/atria@0.1.1 build <site>`; it refreshes `.gitignore`. |
 | GitHub CLI signed in | The owner runs `gh auth login` in their terminal. |
 | Cloudflare signed in | The owner runs `npx wrangler login` in the site folder. |
 | Staging address | Default: a free `*.workers.dev` URL. Or a subdomain they own on Cloudflare, e.g. `<site>.atria.hyphnlabs.com`. Ask which. |
@@ -45,9 +49,11 @@ Record the owner's public answers in `.atria/<host>/deploy.json`:
 { "stagingDomain": "example-com.atria.hyphnlabs.com", "turnstileSiteKey": "0x4AAA…", "repo": "owner/example-com-site" }
 ```
 
-Leave `stagingDomain` out for workers.dev. If you changed `deploy.json`, run `atria build <site>` again so the build picks it up. Then re-run the preflight until only the steps below are left.
+Leave `stagingDomain` out for workers.dev. If you changed `deploy.json`, run `npx -y @hyphnlabs/atria@0.1.1 build <site>` again so the build picks it up. Then re-run the preflight until only the steps below are left.
 
 ## 2. Build and dry run
+
+This runs `pnpm install`, which downloads the site's dependencies from npm (Astro, Wrangler, Tailwind CSS and Pagefind, with their own dependencies) into `.atria/<host>/site`. Unless the user already agreed in this conversation, say so and ask before running it.
 
 In `.atria/<host>/site`:
 

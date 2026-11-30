@@ -1,7 +1,7 @@
 {
   "name": "atria-marketplace",
   "interface": {
-    "displayName": "Atria by HYPHN Labs"
+    "displayName": "Atria by HYPHNLabs"
   },
   "plugins": [
     {

@@ -5,7 +5,7 @@ description: Audit a WordPress site for migration to Astro on Cloudflare. Report
 
 <!-- Generated from plugins/atria/skills/audit/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: migration audit
 
@@ -19,15 +19,17 @@ Only audit a site the user owns or manages, or has permission to audit. If they 
 
 ## 2. Run the audit
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask the user whether to go ahead, and stop if they say no.
+
 Run:
 
 ```bash
-node "<skill-dir>/scripts/atria.mjs" audit "<site>"
+npx -y @hyphnlabs/atria@0.1.1 audit "<site>"
 ```
 
 It prints progress, then where the report was written: `.atria/<host>/reports/audit.md` (plus `.html` and `.json`) in the current folder. Then read `.atria/<host>/reports/audit.json`.
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 If it stops because **robots.txt asks crawlers not to read the site**, explain that Atria respects robots.txt. Ask the user whether this is their own site, hidden on purpose (for example WordPress's "Discourage search engines" setting, or a site still in progress). Only if they confirm, re-run with `--ignore-robots`; the choice is remembered for later steps. Otherwise stop. Pages that robots.txt disallows on an otherwise open site are left out and listed in the findings.
 

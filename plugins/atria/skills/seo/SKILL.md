@@ -3,7 +3,6 @@ name: seo
 description: Freeze a WordPress site's search footprint before migration (every URL's title, description, canonical, robots, Open Graph, hreflang and structured data; redirects; sitemaps; robots.txt; feeds; 404 behaviour), plan the redirects, and walk the owner through preserve-or-fix decisions on SEO issues. Sample first, whole site with approval. Run after /atria:extract.
 argument-hint: "<site-url> [--redirects plugin-export.csv] [--gsc search-console-pages.csv]"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria seo *), Bash(npm install --prefix *playwright*), Bash(*/.bin/playwright install chromium), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria seo-decide *), Read, Write, AskUserQuestion
 ---
 
 # Atria: freeze and preserve SEO
@@ -24,13 +23,15 @@ If the audit found a redirect plugin and there's no export, say so and ask wheth
 
 ## 2. Sample freeze
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
 Run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" seo "<site>" --limit 10 [--redirects <csv>] [--gsc <csv>]
+npx -y @hyphnlabs/atria@0.1.1 seo "<site>" --limit 10 [--redirects <csv>] [--gsc <csv>]
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 Read `.atria/<host>/reports/seo.md` and summarise it:
 - URLs frozen (live, redirecting, gone)
@@ -74,7 +75,7 @@ Write the answers to `.atria/<host>/seo-decisions.json`:
 Then run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" seo-decide "<site>"
+npx -y @hyphnlabs/atria@0.1.1 seo-decide "<site>"
 ```
 
 This turns each fix into a verification rule with its reason, so the change counts as intended rather than broken.

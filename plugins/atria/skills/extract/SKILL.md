@@ -3,7 +3,6 @@ name: extract
 description: Extract a WordPress site's content for migration (pages, posts, custom types, media, menus, forms, brand) with a playbook per page builder (WPBakery, Elementor, Divi/Bricks, block theme, classic theme), plus a layout outline of every page. Starts with a small sample, then the whole site only if the user approves. Run after /atria:audit (and ideally /atria:readiness).
 argument-hint: "<site-url> [--wxr export.xml]"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria extract *), Read, Glob, AskUserQuestion
 ---
 
 # Atria: extract content
@@ -41,13 +40,15 @@ Follow its checks in step 4.
 
 ## 3. Sample run
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
 Run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" extract "<site>" --limit 6 [--wxr <path>]
+npx -y @hyphnlabs/atria@0.1.1 extract "<site>" --limit 6 [--wxr <path>]
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 `--limit 6` takes the audit's sample pages first, so every template and builder is covered. Use `--only /path/,/other/` to target specific pages.
 

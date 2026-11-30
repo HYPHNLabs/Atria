@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "atria",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Audit a WordPress site for migration to Astro on Cloudflare, then migrate it step by step: readiness, extraction, SEO, look and feel, features, staging deploy, verification and a go-live guide. Every step asks before it changes anything.",
   "author": {
-    "name": "HYPHN Labs",
+    "name": "HYPHNLabs",
     "url": "https://hyphnlabs.com"
   },
   "homepage": "https://atria.hyphnlabs.com",
@@ -28,7 +28,7 @@
         "displayName": "Atria",
         "shortDescription": "WordPress to Astro migration",
         "longDescription": "Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at a time: audit, readiness checklist, content extraction, SEO freeze and redirect plan, look and feel, interactive features (forms, newsletter, popups, search, analytics), private staging deploy, URL-by-URL verification against the original, and an owner-followed go-live guide. Every step asks before it changes anything, and the live site and DNS are never touched. Runs locally with the atria CLI (Node 22+, downloaded from npm on first use), so it needs a local agent such as Codex with shell access.",
-        "developerName": "HYPHN Labs",
+        "developerName": "HYPHNLabs",
         "category": "Developer Tools",
         "capabilities": [
           "Interactive",

@@ -15,6 +15,7 @@
     "version:set": "node scripts/version.mjs",
     "build:codex": "node scripts/build-codex.mjs",
     "check:codex": "node scripts/build-codex.mjs --check",
+    "check:plugin": "node scripts/check-plugin.mjs",
     "pack:codex": "node scripts/build-codex.mjs --zip"
   },
   "license": "Apache-2.0",

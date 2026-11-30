@@ -5,7 +5,7 @@ description: Walk through an Atria audit's readiness checklist with the user (Gi
 
 <!-- Generated from plugins/atria/skills/readiness/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: readiness
 
@@ -64,13 +64,15 @@ Write `.atria/<host>/readiness.json`:
 
 Save after each answer, so stopping halfway keeps progress. Use `not-needed` for an item the owner says doesn't apply.
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask the user whether to go ahead, and stop if they say no.
+
 When the walk is done (or the user stops), record it in the migration manifest:
 
 ```bash
-node "<skill-dir>/scripts/atria.mjs" readiness "<site>"
+npx -y @hyphnlabs/atria@0.1.1 readiness "<site>"
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 This checks the file, copies the answers and parked items into `.atria/<host>/manifest.json`, and writes `.atria/<host>/reports/readiness.md`. Every later step re-reads it, and every later report ends with a **Parked for later** section. If it reports that an answer looked like a password, key or token, the answer was not recorded: remove it from `readiness.json`, tell the user to rotate that secret, and run the command again. If it says the file doesn't match the expected shape, fix the JSON and re-run.
 

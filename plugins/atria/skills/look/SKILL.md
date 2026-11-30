@@ -3,7 +3,6 @@ name: look
 description: Rebuild a WordPress site's look and feel in Astro. Reads the live design from a few pages (fonts, type scale, colours, buttons, spacing, per-section style and screenshots), lets the owner choose faithful (match the current design) or refresh (same brand, cleaner system), plans components from the extracted layout outlines, builds a sample, and compares every section with the original until it matches. Run after /atria:extract and /atria:seo.
 argument-hint: "<site-url> [faithful|refresh]"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria look *), Bash(npm install --prefix *playwright*), Bash(*/.bin/playwright install chromium), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria look-compare *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria build *), Bash(pnpm *), Bash(npx astro *), Read, Edit, Write, Glob, AskUserQuestion
 ---
 
 # Atria: rebuild the look and feel
@@ -24,13 +23,15 @@ Ask with AskUserQuestion, unless the argument already says:
 
 ## 3. Read the design
 
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
 Run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" look "<site>" --mode <mode>
+npx -y @hyphnlabs/atria@0.1.1 look "<site>" --mode <mode>
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages.
 
@@ -49,8 +50,10 @@ Ask whether anything looks wrong, for example a wrong primary colour. Tokens liv
 
 ## 4. Build a sample
 
+This runs `pnpm install`, which downloads the site's dependencies from npm (Astro, Wrangler, Tailwind CSS and Pagefind, with their own dependencies) into `.atria/<host>/site`. Unless the user already agreed in this conversation, say so and ask with AskUserQuestion before running it.
+
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" build "<site>"
+npx -y @hyphnlabs/atria@0.1.1 build "<site>"
 cd .atria/<host>/site && pnpm install && npx astro build && npx astro preview --port 4330
 ```
 
@@ -59,19 +62,19 @@ Builder pages render section by section, using `src/components/sections/Section.
 ## 5. Compare and refine, section by section
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" look-compare "<site>" --candidate http://localhost:4330
+npx -y @hyphnlabs/atria@0.1.1 look-compare "<site>" --candidate http://localhost:4330
 ```
 
 Read `reports/look-compare.md`. For each section below about 85% match, open the old and new screenshots and fix the cause:
 
 | Cause | Fix |
 |---|---|
-| Type scale, colour, spacing or radius | Edit `design/tokens.json`, re-run `atria build`, and rebuild |
+| Type scale, colour, spacing or radius | Edit `design/tokens.json`, re-run `npx -y @hyphnlabs/atria@0.1.1 build`, and rebuild |
 | A section's layout or markup (cards, alignment, image sizes) | Edit `src/components/sections/Section.astro`, or add a dedicated component for that role, in the site folder |
 | A live list (latest posts, portfolio grids) | Build it as a component that reads the content collection, not as frozen HTML |
 | Animations (fade-ins, counters) | Recreate with CSS or IntersectionObserver. Respect `prefers-reduced-motion` |
 
-Components you edit in the site folder survive later `atria build` runs, unless you pass `--reset-template`.
+Components you edit in the site folder survive later `npx -y @hyphnlabs/atria@0.1.1 build` runs, unless you pass `--reset-template`.
 
 In **refresh** mode, matching pixels isn't the goal. Check that every section's content and order survived and that the result looks consistent.
 

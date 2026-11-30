@@ -3,7 +3,6 @@ name: features
 description: Rebuild a WordPress site's interactive features for Astro on Cloudflare. Covers contact forms (a Cloudflare Worker with Turnstile spam protection, sending email via Email Routing or Resend), newsletter forms (kept posting to Kit, Mailchimp and similar), popups (same triggers and frequency, keeping the provider's script or rebuilding them), static site search (Pagefind, with old ?s= links redirected), and analytics with a cookie consent banner. Settles every open question with the owner and tests it all with a dry run. Run after /atria:look.
 argument-hint: "<site-url>"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria features *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria build *), Bash(pnpm *), Bash(npx wrangler dev *), Bash(curl *), Read, Write, AskUserQuestion
 ---
 
 # Atria: rebuild features
@@ -12,13 +11,17 @@ Everything that *does* something on the old site must keep working on the new on
 
 ## 1. Plan
 
-The site is `$ARGUMENTS`. Run:
+The site is `$ARGUMENTS`.
+
+**Before the first command:** this step runs the Atria CLI with `npx -y @hyphnlabs/atria@0.1.1`. Unless the user already agreed earlier in this conversation, tell them that npx downloads the Atria CLI from npm (`@hyphnlabs/atria`, about 800 kB) the first time, and that it needs Node.js 22 or newer. Ask with AskUserQuestion whether to go ahead, and stop if they say no.
+
+Run:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" features "<site>"
+npx -y @hyphnlabs/atria@0.1.1 features "<site>"
 ```
 
-If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+If the command fails because `node` or `npx` is not found, Node.js is older than 22 (check with `node --version`), or npm could not download `@hyphnlabs/atria`, tell the user what it said and stop: Atria needs Node.js 22 or newer (https://nodejs.org) and internet access to the npm registry the first time.
 
 Read `.atria/<host>/reports/features.md` and summarise it for the owner:
 - **Forms:** which ones keep posting to their provider, and which need the site's Worker.
@@ -62,8 +65,10 @@ Re-run step 1 until "Still needed from you" is empty, or the remaining items are
 
 ## 3. Build and test, with nothing sent
 
+This runs `pnpm install`, which downloads the site's dependencies from npm (Astro, Wrangler, Tailwind CSS and Pagefind, with their own dependencies) into `.atria/<host>/site`. Unless the user already agreed in this conversation, say so and ask with AskUserQuestion before running it.
+
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/bin/atria" build "<site>"
+npx -y @hyphnlabs/atria@0.1.1 build "<site>"
 cd .atria/<host>/site && printf 'FORM_DRY_RUN=1\n' > .dev.vars && pnpm install && pnpm build && npx wrangler dev --port 8787
 ```
 

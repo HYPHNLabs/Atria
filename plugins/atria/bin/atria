@@ -1,9 +1,0 @@
-#!/bin/sh
-# Atria launcher (see atria.mjs next to this file). Needs Node.js 22+; the first
-# run downloads the Atria CLI from npm, so it needs internet once.
-if ! command -v node >/dev/null 2>&1; then
-  echo "atria: Node.js is not installed or not on PATH. Atria needs Node.js 22 or newer: https://nodejs.org" >&2
-  exit 127
-fi
-DIR="$(cd "$(dirname "$0")" && pwd)"
-exec node "$DIR/atria.mjs" "$@"
