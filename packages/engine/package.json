@@ -10,10 +10,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --test test/unit.test.ts",
+    "test": "node --test test/unit.test.ts test/readiness.test.ts test/e2e.test.ts",
     "typecheck": "tsc --noEmit",
     "test:it": "ATRIA_IT=1 node --test test/verify-regressions.test.ts",
-    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node22 --external:playwright --minify --outfile=../../plugins/atria/bin/atria.mjs --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\""
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node22 --external:playwright --minify --outfile=../../plugins/atria/bin/atria.mjs --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\" && node scripts/copy-template.ts"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

@@ -7,7 +7,7 @@
 //   - every legacy upload at its old path
 // The output is a normal Astro project the customer owns.
 import { cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -24,7 +24,15 @@ import type { Design } from '../look/capture.ts';
 import type { FeaturePlan } from '../features/plan.ts';
 import { readDeploySettings } from '../deploy/index.ts';
 
-const TEMPLATE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../template');
+// The Astro starter: next to the bundled CLI in the plugin (bin/template), or
+// packages/template in a source checkout. ATRIA_TEMPLATE overrides both.
+const HERE = dirname(fileURLToPath(import.meta.url));
+export function templateDir(): string {
+  const candidates = [process.env.ATRIA_TEMPLATE, resolve(HERE, 'template'), resolve(HERE, '../../../template')].filter((c): c is string => Boolean(c));
+  const found = candidates.find((c) => existsSync(join(c, 'package.json')) && existsSync(join(c, 'worker', 'index.ts')));
+  if (!found) throw new Error(`Atria's site template is missing (looked in ${candidates.join(', ')}). Reinstall the plugin, or set ATRIA_TEMPLATE.`);
+  return found;
+}
 
 type Route = { path: string; kind: 'entry' | 'archive' | 'term' | 'author' | 'home-paged'; type: string; entryId?: string; term?: { taxonomy: string; name: string }; page?: number; perPage?: number; listPaths?: string[] };
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
@@ -47,6 +55,7 @@ export async function runBuild(ws: Workspace, manifest: Manifest, opts: { out?: 
   const basePage = new Map(baseline.map((p) => [p.path, p]));
 
   // ---- project files from the template (generated data is rewritten each run) ----
+  const TEMPLATE = templateDir();
   await mkdir(out, { recursive: true });
   // Template files are copied once: components refined during the look step
   // are the customer's code and must survive rebuilds (--reset-template overwrites).

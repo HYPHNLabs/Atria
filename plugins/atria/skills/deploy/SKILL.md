@@ -24,7 +24,7 @@ The site is `$ARGUMENTS`. Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" deploy "<site>"
 ```
 
-Read `.atria/<host>/reports/deploy.md`. Go through every ⛔ and ⬜ with the owner:
+Read `.atria/<host>/reports/deploy.md`. Go through every ⛔ and ⬜ with the owner, including parked readiness items at the end of the report (a parked GitHub or Cloudflare item blocks this step):
 
 | Check | What to do |
 |---|---|

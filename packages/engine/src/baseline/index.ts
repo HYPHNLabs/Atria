@@ -8,7 +8,7 @@
 //   screenshots/<key>@<w>.png
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { get } from '../http.ts';
+import { allowedByRobots, get } from '../http.ts';
 import type { Audit, Manifest } from '../manifest.ts';
 import { snapshotHtml, type PageSnapshot } from '../seo.ts';
 import { parseSitemapXml } from '../sitemap.ts';
@@ -85,7 +85,7 @@ export async function runBaseline(audit: Audit, ws: Workspace, opts: { screensho
     inventory = [...sampled, ...audit.inventory.filter((i) => !sampled.includes(i))].slice(0, opts.limit);
   }
   const scoped = inventory.length < audit.inventory.length;
-  const targets = [...inventory.map((i) => ({ url: i.url, type: i.type })), ...(scoped ? [] : extra.map((p) => ({ url: origin + p, type: 'extra' })))];
+  const targets = [...inventory.map((i) => ({ url: i.url, type: i.type })), ...(scoped ? [] : extra.map((p) => ({ url: origin + p, type: 'extra' })))].filter((t) => allowedByRobots(t.url));
   log(`Capturing ${targets.length} URLs`);
   let done = 0;
   const pages = await Promise.all(
@@ -107,7 +107,7 @@ export async function runBaseline(audit: Audit, ws: Workspace, opts: { screensho
   // which may still be linked and must redirect; other queries are tracking or previews.
   const keepQuery = (l: string) => !l.includes('?') || /^\/\?(p|page_id|cat|tag|author)=\d+$/.test(l);
   const discovered = [...new Set(pages.flatMap((p) => p.snapshot?.navLinks ?? []))].filter(
-    (l) => !seen.has(norm(l)) && !isAsset(l) && keepQuery(l) && !/^\/(wp-admin|wp-login|wp-json|xmlrpc|cdn-cgi)/.test(l) && !l.includes('#'),
+    (l) => !seen.has(norm(l)) && allowedByRobots(origin + l) && !isAsset(l) && keepQuery(l) && !/^\/(wp-admin|wp-login|wp-json|xmlrpc|cdn-cgi)/.test(l) && !l.includes('#'),
   );
   for (const l of discovered) seen.add(norm(l));
   if (discovered.length) log(`Following ${discovered.length} internal links missing from sitemaps`);

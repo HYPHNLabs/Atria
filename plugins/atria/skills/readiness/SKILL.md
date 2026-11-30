@@ -3,7 +3,7 @@ name: readiness
 description: Walk through an Atria audit's readiness checklist with the user (GitHub, Cloudflare, DNS, WordPress access, form destinations, email, spam protection, popups, consent, analytics), recording each answer or parking it for later. Run after /atria:audit.
 argument-hint: "<site-url>"
 disable-model-invocation: true
-allowed-tools: Read, Write, Bash(gh auth status*), Bash(gh repo view *), Bash(npx wrangler whoami*), Bash(wrangler whoami*), AskUserQuestion
+allowed-tools: Read, Write, Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria readiness *), Bash(gh auth status*), Bash(gh repo view *), Bash(npx wrangler whoami*), Bash(wrangler whoami*), AskUserQuestion
 ---
 
 # Atria: readiness
@@ -39,6 +39,11 @@ How to handle each kind of item:
 | `turnstile` | Create during deploy with the Cloudflare token, or park. |
 | `popup-rules`, `comments-decision`, `consent-decision` | Use the choices given in the item's `ask` text. |
 | `newsletter-provider`, `analytics-ids` | Confirm what was detected (keep, change or drop). |
+| `subscriber-export` | Will they export subscribers (CSV) and which provider will receive them, or park. |
+| `redirect-export` | Path to the redirect plugin's CSV export (used by `/atria:seo --redirects`), or park. |
+| `search-console` | Path to the Search Console Pages export CSV (used by `/atria:seo --gsc`), whether they keep access for after launch, or park. |
+| `media-storage` | Approve R2 for a very large media library, keep files in the site, or park. |
+| `provider-access` | Only if hosted form fields will change: who has access to the form provider. |
 
 **Never ask the user to paste passwords, API keys or tokens into the chat.** For secrets, record only where they will live, for example `wrangler login`, `gh auth login`, or a git-ignored `.atria/<host>/.env`, and that the user will provide them there.
 
@@ -56,10 +61,18 @@ Write `.atria/<host>/readiness.json`:
 }
 ```
 
-Save after each answer, so stopping halfway keeps progress.
+Save after each answer, so stopping halfway keeps progress. Use `not-needed` for an item the owner says doesn't apply.
+
+When the walk is done (or the user stops), record it in the migration manifest:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/bin/atria" readiness "<site>"
+```
+
+This checks the file, copies the answers and parked items into `.atria/<host>/manifest.json`, and writes `.atria/<host>/reports/readiness.md`. Every later step re-reads it, and every later report ends with a **Parked for later** section. If it reports that an answer looked like a password, key or token, the answer was not recorded: remove it from `readiness.json`, tell the user to rotate that secret, and run the command again. If it says the file doesn't match the expected shape, fix the JSON and re-run.
 
 ## 4. Summarise and offer the next step
 
-Show three lists: **provided or decided**, **parked**, and **still blocking**. Blocking means a parked item that the next step needs: `wp-access` for extraction, and `github` + `cloudflare` for deploy.
+Summarise `reports/readiness.md`: **provided or decided**, **parked** (with what happens meanwhile), and **still blocking**. Blocking means a parked or unanswered item a step can't finish without: `github` + `cloudflare` for deploy, `dns` for launch, and `wp-access` for extraction when the REST API is closed.
 
 Then ask whether to continue to content extraction (`/atria:extract <site>`) or stop here. Don't start the next step yourself.

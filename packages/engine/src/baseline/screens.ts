@@ -5,6 +5,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright';
+import { launchBrowser } from '../browser.ts';
 import { USER_AGENT } from '../http.ts';
 import { fileKey } from '../urls.ts';
 
@@ -31,8 +32,7 @@ export const shotFile = (dir: string, path: string, width: number) => join(dir, 
 export async function captureScreenshots(origin: string, paths: string[], dir: string, log: (s: string) => void, concurrency = 3) {
   await mkdir(dir, { recursive: true });
   // Loaded on demand: audits never need a browser.
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   try {
     const queue = [...paths];
     let n = 0;
