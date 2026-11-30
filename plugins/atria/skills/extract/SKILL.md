@@ -47,6 +47,8 @@ Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" extract "<site>" --limit 6 [--wxr <path>]
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 `--limit 6` takes the audit's sample pages first, so every template and builder is covered. Use `--only /path/,/other/` to target specific pages.
 
 Then read `.atria/<host>/reports/extract.md` and open two or three of the Markdown files in `.atria/<host>/content/`.

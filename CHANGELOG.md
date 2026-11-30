@@ -8,7 +8,7 @@ First release.
 
 - Claude Code plugin with nine skills run as `/atria:<action>`: audit, readiness, extract, seo, look, features, deploy, verify and launch.
 - Codex package with the same skills, run as `$atria-<action>` or by mentioning `@atria`. It is generated from the Claude Code plugin by `scripts/build-codex.mjs`, so the two can't drift apart.
-- Bundled `atria` CLI (Node 22+) built from `packages/engine`: sample-based audit with readiness checklist and migration plan, content and layout extraction with per-builder playbooks, SEO freeze with redirect plan, look and feel capture and comparison, features plan, Astro + Cloudflare Worker site build, staging deploy preflight, URL-by-URL verification with a score out of 100, and a go-live guide.
+- `atria` CLI (Node 22+) built from `packages/engine` and published to npm as `@hyphnlabs/atria`. The plugins contain only a small launcher that runs the pinned version with `npx`, so the first run needs internet. The CLI offers: sample-based audit with readiness checklist and migration plan, content and layout extraction with per-builder playbooks, SEO freeze with redirect plan, look and feel capture and comparison, features plan, Astro + Cloudflare Worker site build, staging deploy preflight, URL-by-URL verification with a score out of 100, and a go-live guide.
 - Claude Code marketplace (`.claude-plugin/marketplace.json`) and Codex marketplace (`.agents/plugins/marketplace.json`) in this repository.
 - Apache-2.0 licence, NOTICE, contributing guide, security policy and code of conduct.
 

@@ -30,6 +30,8 @@ Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" look "<site>" --mode <mode>
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages.
 
 If it stops because it **needs a headless browser** (Playwright + Chromium), explain that this one-time setup downloads about 150 MB into `~/.atria/runtime` and ask with AskUserQuestion before running the exact command it printed. On yes, run it, then re-run the step.

@@ -25,7 +25,7 @@
   "interface": {
     "displayName": "Atria",
     "shortDescription": "WordPress to Astro migration",
-    "longDescription": "Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at a time: audit, readiness checklist, content extraction, SEO freeze and redirect plan, look and feel, interactive features (forms, newsletter, popups, search, analytics), private staging deploy, URL-by-URL verification against the original, and an owner-followed go-live guide. Every step asks before it changes anything, and the live site and DNS are never touched. Runs locally with the bundled atria CLI (Node 22+), so it needs a local agent such as Codex with shell access.",
+    "longDescription": "Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at a time: audit, readiness checklist, content extraction, SEO freeze and redirect plan, look and feel, interactive features (forms, newsletter, popups, search, analytics), private staging deploy, URL-by-URL verification against the original, and an owner-followed go-live guide. Every step asks before it changes anything, and the live site and DNS are never touched. Runs locally with the atria CLI (Node 22+, downloaded from npm on first use), so it needs a local agent such as Codex with shell access.",
     "developerName": "HYPHN Labs",
     "category": "Developer Tools",
     "capabilities": [

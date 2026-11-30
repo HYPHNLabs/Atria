@@ -18,6 +18,8 @@ The site is `$ARGUMENTS`. Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" features "<site>"
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 Read `.atria/<host>/reports/features.md` and summarise it for the owner:
 - **Forms:** which ones keep posting to their provider, and which need the site's Worker.
 - **Popups:** what each one says, when it appears (after N seconds, on scroll, on exit) and how often.

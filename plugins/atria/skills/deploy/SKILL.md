@@ -24,6 +24,8 @@ The site is `$ARGUMENTS`. Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" deploy "<site>"
 ```
 
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
+
 Read `.atria/<host>/reports/deploy.md`. Go through every ⛔ and ⬜ with the owner, including parked readiness items at the end of the report (a parked GitHub or Cloudflare item blocks this step):
 
 | Check | What to do |

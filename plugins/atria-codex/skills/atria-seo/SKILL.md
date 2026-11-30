@@ -5,7 +5,7 @@ description: Freeze a WordPress site's search footprint before migration (every 
 
 <!-- Generated from plugins/atria/skills/seo/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
 
-> **Paths in this skill.** `<plugin-root>` is the Atria plugin folder, two levels above this SKILL.md; it contains `bin/atria` (needs Node 22+). `<skill-dir>` is the folder that holds this SKILL.md. Use their absolute paths in commands. Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
+> **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md; use its absolute path in commands. `<skill-dir>/scripts/atria.mjs` runs the Atria CLI (needs Node 22+; the first run downloads it from npm, so it needs internet once). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
 # Atria: freeze and preserve SEO
 
@@ -28,8 +28,10 @@ If the audit found a redirect plugin and there's no export, say so and ask wheth
 Run:
 
 ```bash
-"<plugin-root>/bin/atria" seo "<site>" --limit 10 [--redirects <csv>] [--gsc <csv>]
+node "<skill-dir>/scripts/atria.mjs" seo "<site>" --limit 10 [--redirects <csv>] [--gsc <csv>]
 ```
+
+If `atria` reports that Node.js is missing or older than 22, or that it could not download the Atria CLI (the first run fetches it from npm, so it needs internet once), tell the user what it said and stop.
 
 Read `.atria/<host>/reports/seo.md` and summarise it:
 - URLs frozen (live, redirecting, gone)
@@ -73,7 +75,7 @@ Write the answers to `.atria/<host>/seo-decisions.json`:
 Then run:
 
 ```bash
-"<plugin-root>/bin/atria" seo-decide "<site>"
+node "<skill-dir>/scripts/atria.mjs" seo-decide "<site>"
 ```
 
 This turns each fix into a verification rule with its reason, so the change counts as intended rather than broken.

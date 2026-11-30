@@ -1,0 +1,51 @@
+{
+  "name": "@hyphnlabs/atria",
+  "version": "0.1.0",
+  "description": "The Atria CLI: audit a WordPress site and migrate it to Astro on Cloudflare, step by step. Used by the Atria plugins for Claude Code and Codex.",
+  "type": "module",
+  "bin": {
+    "atria": "dist/atria.mjs"
+  },
+  "files": [
+    "dist/atria.mjs",
+    "dist/template/",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "prepack": "node scripts/bundle.mjs",
+    "test": "node --test test/launcher.test.mjs"
+  },
+  "keywords": [
+    "wordpress",
+    "astro",
+    "cloudflare",
+    "migration",
+    "seo",
+    "redirects",
+    "cli"
+  ],
+  "author": {
+    "name": "HYPHN Labs",
+    "url": "https://hyphnlabs.com"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HYPHNLabs/Atria.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://atria.hyphnlabs.com",
+  "bugs": "https://github.com/HYPHNLabs/Atria/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

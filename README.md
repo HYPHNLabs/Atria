@@ -26,8 +26,8 @@ Reports and working files are written to `.atria/<host>/` in the folder you run 
 
 ## Requirements
 
-- Node.js 22 or newer (the plugin includes a bundled `atria` CLI that runs on Node).
-- For screenshots in the look and verify steps: `npx playwright install chromium`.
+- Node.js 22 or newer, with internet access the first time you run a step. The plugin itself is only skills and a small launcher; the first run downloads the Atria CLI from npm ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria), about 800 kB, pinned to the plugin's version) and later runs use npm's cache.
+- For screenshots in the look and verify steps: a one-time headless browser setup (Playwright and Chromium, about 150 MB). The step prints the exact command and asks before running it.
 - For deploy and launch: a GitHub account (`gh` signed in) and a Cloudflare account (`wrangler` signed in).
 - Only audit or migrate sites you own or have permission to work on.
 
@@ -74,16 +74,18 @@ From a local checkout, pass its path instead: `codex plugin marketplace add ./at
 
 Then start a new Codex session and type `$atria-audit example.com`, or `@atria audit example.com`.
 
-The skills need a shell and Node on your machine, so use them in Codex (CLI, IDE extension or desktop app). Chat surfaces without a local shell can't run the bundled CLI.
+The skills need a shell and Node on your machine, so use them in Codex (CLI, IDE extension or desktop app). Chat surfaces without a local shell can't run the CLI.
 
 ## How it's built
 
 ```
-plugins/atria/          Claude Code plugin (source of truth): skills, bundled CLI, manifest
+plugins/atria/          Claude Code plugin (source of truth): skills, CLI launcher, manifest
 plugins/atria-codex/    Codex package, generated from plugins/atria. Do not edit by hand
 packages/engine/        The engine behind the CLI (TypeScript)
+packages/cli/           The npm package @hyphnlabs/atria: the engine bundled into one file, plus the template
 packages/template/      The Astro + Cloudflare Worker site template
 scripts/build-codex.mjs Builds plugins/atria-codex
+scripts/version.mjs     Sets or checks the one version shared by the plugins and the npm package
 .claude-plugin/         Claude Code marketplace
 .agents/plugins/        Codex marketplace
 ```
@@ -107,9 +109,9 @@ pnpm atria build <url>                            # generate .atria/<host>/site 
 pnpm atria verify <url> --candidate <staging-url>
 ```
 
-The CLI in `plugins/atria/bin` is a bundle of `packages/engine`. Rebuild it with `pnpm --filter @atria/engine bundle`, then run `pnpm build:codex`.
+The plugins don't contain the CLI. `plugins/atria/bin/atria` is a launcher that runs `npx -y @hyphnlabs/atria@<plugin version>`; the Codex package carries the same launcher in each skill's `scripts/` folder. `pnpm bundle` builds the npm package in `packages/cli/dist/`. To run the skills against a local build, set `ATRIA_CLI` (see [CONTRIBUTING.md](CONTRIBUTING.md)). Releases are described in [RELEASING.md](RELEASING.md).
 
-Tests: `pnpm --filter @atria/engine test`.
+Tests: `pnpm test`.
 
 ## Contributing and security
 
