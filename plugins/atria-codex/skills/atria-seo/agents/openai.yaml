@@ -4,3 +4,5 @@ interface:
   short_description: "Freeze and plan SEO"
 policy:
   allow_implicit_invocation: true
+  products:
+    - CODEX

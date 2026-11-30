@@ -4,3 +4,5 @@ interface:
   short_description: "Verify staging URL by URL"
 policy:
   allow_implicit_invocation: true
+  products:
+    - CODEX

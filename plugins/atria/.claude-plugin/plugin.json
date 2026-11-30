@@ -9,7 +9,7 @@
     "url": "https://hyphnlabs.com"
   },
   "homepage": "https://atria.hyphnlabs.com",
-  "repository": "https://github.com/HYPHNLabs/atria",
+  "repository": "https://github.com/HYPHNLabs/Atria",
   "license": "Apache-2.0",
   "keywords": [
     "wordpress",
@@ -24,8 +24,8 @@
     "site-audit"
   ],
   "icon": "./assets/logo.png",
-  "documentationUrl": "https://github.com/HYPHNLabs/atria#readme",
-  "supportUrl": "https://github.com/HYPHNLabs/atria/issues",
+  "documentationUrl": "https://github.com/HYPHNLabs/Atria#readme",
+  "supportUrl": "https://github.com/HYPHNLabs/Atria/issues",
   "privacyPolicyUrl": "https://atria.hyphnlabs.com/privacy",
   "termsOfServiceUrl": "https://atria.hyphnlabs.com/terms"
 }

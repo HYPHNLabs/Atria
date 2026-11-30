@@ -4,3 +4,5 @@ interface:
   short_description: "Walk the readiness checklist"
 policy:
   allow_implicit_invocation: true
+  products:
+    - CODEX

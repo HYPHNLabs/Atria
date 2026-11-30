@@ -4,3 +4,5 @@ interface:
   short_description: "Deploy to private staging"
 policy:
   allow_implicit_invocation: true
+  products:
+    - CODEX

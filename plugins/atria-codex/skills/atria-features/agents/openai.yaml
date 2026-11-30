@@ -4,3 +4,5 @@ interface:
   short_description: "Rebuild forms, search, popups"
 policy:
   allow_implicit_invocation: true
+  products:
+    - CODEX

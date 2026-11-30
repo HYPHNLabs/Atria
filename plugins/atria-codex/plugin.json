@@ -8,7 +8,7 @@
     "url": "https://hyphnlabs.com"
   },
   "homepage": "https://atria.hyphnlabs.com",
-  "repository": "https://github.com/HYPHNLabs/atria",
+  "repository": "https://github.com/HYPHNLabs/Atria",
   "license": "Apache-2.0",
   "keywords": [
     "wordpress",
@@ -36,7 +36,7 @@
           "Write"
         ],
         "websiteURL": "https://atria.hyphnlabs.com",
-        "supportURL": "https://github.com/HYPHNLabs/atria/issues",
+        "supportURL": "https://github.com/HYPHNLabs/Atria/issues",
         "privacyPolicyURL": "https://atria.hyphnlabs.com/privacy",
         "termsOfServiceURL": "https://atria.hyphnlabs.com/terms",
         "defaultPrompt": [

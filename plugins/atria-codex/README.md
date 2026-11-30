@@ -16,4 +16,4 @@ Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at
 
 Every step asks before it changes anything. Reports are written to `.atria/<host>/` in the current folder. Needs Node 22+.
 
-Install and full documentation: https://github.com/HYPHNLabs/atria#readme. Licensed under Apache-2.0 (see LICENSE and NOTICE).
+Install and full documentation: https://github.com/HYPHNLabs/Atria#readme. Licensed under Apache-2.0 (see LICENSE and NOTICE).

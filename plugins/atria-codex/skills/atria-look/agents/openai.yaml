@@ -4,3 +4,5 @@ interface:
   short_description: "Rebuild the look and feel"
 policy:
   allow_implicit_invocation: true
+  products:
+    - CODEX

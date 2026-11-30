@@ -15,7 +15,7 @@
       "category": "development",
       "tags": ["wordpress", "astro", "cloudflare", "migration", "seo"],
       "homepage": "https://atria.hyphnlabs.com",
-      "repository": "https://github.com/HYPHNLabs/atria",
+      "repository": "https://github.com/HYPHNLabs/Atria",
       "license": "Apache-2.0",
       "author": { "name": "HYPHN Labs", "url": "https://hyphnlabs.com" }
     }
