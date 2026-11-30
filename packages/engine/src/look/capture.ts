@@ -5,6 +5,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright';
+import { launchBrowser } from '../browser.ts';
 import { USER_AGENT } from '../http.ts';
 import { fileKey } from '../urls.ts';
 
@@ -141,8 +142,7 @@ const mode = <T>(xs: T[]) => {
 };
 
 export async function captureDesign(origin: string, paths: string[], outDir: string, sectionSelector: string, log: (s: string) => void): Promise<Design> {
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   const shotsDir = join(outDir, 'sections');
   await mkdir(shotsDir, { recursive: true });
   const raw: ReturnType<typeof readDesign>[] = [];
