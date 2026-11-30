@@ -1,0 +1,55 @@
+---
+// Tracking carried over from the old site. With consent "banner", Google
+// Consent Mode starts denied and nothing else that sets cookies loads until
+// the visitor accepts. Cloudflare Web Analytics is cookieless and needs no tag.
+import { site } from '../lib/site';
+const a = site.features?.analytics ?? { tags: [], consent: 'none' };
+const ga4 = a.tags.find((t) => t.kind === 'ga4' && t.id)?.id;
+const gtm = a.tags.find((t) => t.kind === 'gtm' && t.id)?.id;
+const gated = a.consent === 'banner';
+---
+{(ga4 || gtm) && (
+  <script is:inline define:vars={{ gated }}>
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag('consent', 'default', { ad_storage: gated ? 'denied' : 'granted', analytics_storage: gated ? 'denied' : 'granted', ad_user_data: gated ? 'denied' : 'granted', ad_personalization: gated ? 'denied' : 'granted' });
+    try { if (gated && localStorage.getItem('atria-consent') === 'granted') gtag('consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' }); } catch (e) {}
+  </script>
+)}
+{ga4 && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4}`}></script>}
+{ga4 && <script is:inline define:vars={{ ga4 }}>gtag('js', new Date()); gtag('config', ga4);</script>}
+{gtm && <script is:inline define:vars={{ gtm }}>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer',gtm);</script>}
+
+{gated && (
+  <div id="atria-consent" class="atria-consent" role="region" aria-label="Cookie consent" hidden>
+    <p>We use cookies to understand how the site is used. You can accept or decline.</p>
+    <div class="atria-consent-actions">
+      <button type="button" data-consent="denied">Decline</button>
+      <button type="button" data-consent="granted" class="primary">Accept</button>
+    </div>
+  </div>
+)}
+{gated && (
+  <script is:inline>
+    (function () {
+      var box = document.getElementById('atria-consent');
+      var saved = null;
+      try { saved = localStorage.getItem('atria-consent'); } catch (e) {}
+      if (!saved) box.hidden = false;
+      box.addEventListener('click', function (e) {
+        var v = e.target && e.target.getAttribute('data-consent');
+        if (!v) return;
+        try { localStorage.setItem('atria-consent', v); } catch (e) {}
+        if (v === 'granted' && window.gtag) gtag('consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' });
+        box.hidden = true;
+      });
+    })();
+  </script>
+)}
+<style is:global>
+  .atria-consent { position: fixed; inset: auto 16px 16px 16px; max-width: 520px; margin-left: auto; background: var(--atria-ground); color: var(--atria-ink); border: 1px solid var(--atria-line); border-radius: var(--atria-radius-card); padding: 16px 20px; box-shadow: 0 20px 40px rgba(0,0,0,.12); z-index: 50; font-size: 15px; }
+  .atria-consent p { margin: 0 0 12px; }
+  .atria-consent-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .atria-consent button { min-height: 44px; padding: 0 16px; border-radius: var(--atria-radius-button); border: 1px solid var(--atria-line); background: transparent; cursor: pointer; }
+  .atria-consent button.primary { background: var(--atria-primary); color: var(--atria-on-primary); border-color: transparent; }
+</style>

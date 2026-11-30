@@ -3,7 +3,25 @@
 // (fetch's automatic redirect following hides them, and redirects are
 // exactly what a migration must preserve).
 
+import { robotsAllows, type RobotsRules } from './robots.ts';
+
 export const USER_AGENT = 'AtriaBot/0.1 (+https://atria.hyphnlabs.com/bot)';
+
+// robots.txt guard for the site being migrated. Requests to that origin for
+// paths its robots.txt disallows are not sent; they come back as status 0
+// with a "blocked by robots.txt" body. Other origins (the new site) are not
+// affected.
+let guard: { origin: string; rules: RobotsRules } | null = null;
+export const guardRobots = (origin: string | null, rules?: RobotsRules) => {
+  guard = origin && rules ? { origin: new URL(origin).origin, rules } : null;
+};
+export const ROBOTS_BLOCKED = 'blocked by robots.txt';
+/** False only for a URL on the guarded site that its robots.txt disallows. */
+export const allowedByRobots = (url: string) => {
+  if (!guard) return true;
+  const u = new URL(url);
+  return u.origin !== guard.origin || robotsAllows(guard.rules, u.pathname + u.search);
+};
 
 export type Hop = { url: string; status: number; location: string | null };
 export type FetchResult = {
@@ -45,6 +63,11 @@ export async function get(
     const chain: Hop[] = [];
     let current = url;
     for (let hop = 0; hop <= maxRedirects; hop++) {
+      const target = new URL(current);
+      if (guard && target.origin === guard.origin && !robotsAllows(guard.rules, target.pathname + target.search)) {
+        chain.push({ url: current, status: 0, location: null });
+        return { url: current, status: 0, chain, headers: {}, body: ROBOTS_BLOCKED, ms: Date.now() - started };
+      }
       let res: Response | undefined;
       for (let attempt = 0; attempt <= retries; attempt++) {
         try {

@@ -82,6 +82,6 @@ export function verifyMarkdown(r: VerifyResult): string {
   }
   if (r.unusedRules.length) L.push(`Allowlist rules that matched nothing: ${r.unusedRules.join(', ')}`, '');
   if (r.staging) L.push('Staging is hidden from search engines (checked on every page and robots.txt). The live robots.txt is checked again at launch.', '');
-  L.push('## Next step', '', r.pass ? '- **Continue:** `/atria:launch` plans the switch from WordPress, with your approval at each step.' : '- Fix or approve each blocking difference, redeploy staging, then run `/atria:verify` again.');
+  L.push('## Next step', '', r.pass ? '- **Continue:** `/atria:launch` writes your step-by-step go-live guide; you make each change yourself.' : '- Fix or approve each blocking difference, redeploy staging, then run `/atria:verify` again.');
   return L.join('\n') + '\n';
 }

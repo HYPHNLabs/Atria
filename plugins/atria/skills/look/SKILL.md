@@ -3,7 +3,7 @@ name: look
 description: Rebuild a WordPress site's look and feel in Astro. Reads the live design from a few pages (fonts, type scale, colours, buttons, spacing, per-section style and screenshots), lets the owner choose faithful (match the current design) or refresh (same brand, cleaner system), plans components from the extracted layout outlines, builds a sample, and compares every section with the original until it matches. Run after /atria:extract and /atria:seo.
 argument-hint: "<site-url> [faithful|refresh]"
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria look *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria look-compare *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria build *), Bash(pnpm *), Bash(npx astro *), Read, Edit, Write, Glob, AskUserQuestion
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria look *), Bash(npm install --prefix *playwright*), Bash(*/.bin/playwright install chromium), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria look-compare *), Bash(${CLAUDE_PLUGIN_ROOT}/bin/atria build *), Bash(pnpm *), Bash(npx astro *), Read, Edit, Write, Glob, AskUserQuestion
 ---
 
 # Atria: rebuild the look and feel
@@ -13,6 +13,8 @@ The engine produces a strong first version: tokens, a component per section shap
 ## 1. Check inputs
 
 The site is `$ARGUMENTS`. You need `.atria/<host>/manifest.json` with an extraction; if it's missing, run `/atria:extract` first. `/atria:seo` should have run too, because the build applies every SEO field from that freeze.
+
+Also read `.atria/<host>/reports/audit.json` (the plan's look step names the sliders, galleries, animations and fonts to rebuild) and `.atria/<host>/readiness.json` if present (for example a parked `media-storage` decision).
 
 ## 2. Choose the mode
 
@@ -28,13 +30,20 @@ Run:
 "${CLAUDE_PLUGIN_ROOT}/bin/atria" look "<site>" --mode <mode>
 ```
 
-By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages. Then read `.atria/<host>/reports/look.md` and show the owner, briefly:
+By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages.
+
+If it stops because it **needs a headless browser** (Playwright + Chromium), explain that this one-time setup downloads about 150 MB into `~/.atria/runtime` and ask with AskUserQuestion before running the exact command it printed. On yes, run it, then re-run the step.
+
+Then read `.atria/<host>/reports/look.md` and show the owner, briefly:
 - fonts and type scale
 - palette and primary colour
 - button style
 - the component list (name, how often it's used, example pages)
 
 Ask whether anything looks wrong, for example a wrong primary colour. Tokens live in `.atria/<host>/design/tokens.json`. Edit that file, never the generated CSS, then continue.
+
+**Parked items:** the report ends with **Parked for later** (from `/atria:readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `/atria:readiness` but don't block on it unless an item is ⛔.
+
 
 ## 4. Build a sample
 

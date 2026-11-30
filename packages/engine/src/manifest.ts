@@ -174,6 +174,18 @@ export const Manifest = z.object({
   extraction: Extraction.optional(),
   // Items the customer chose to provide later during intake. They stay
   // visible in every report until resolved.
-  parked: z.array(z.object({ item: z.string(), default: z.string() })),
+  parked: z.array(z.object({ item: z.string(), default: z.string(), id: z.string().optional(), note: z.string().optional(), neededBy: z.array(z.string()).optional() })),
+  // The readiness checklist merged with the owner's answers (readiness.json),
+  // refreshed by every command so later steps see what is parked.
+  readiness: z
+    .object({
+      updatedAt: z.string().nullable(),
+      walked: z.boolean(),
+      items: z.array(z.object({ id: z.string(), label: z.string(), auditStatus: z.string(), status: z.string(), answer: z.string().nullable(), note: z.string().nullable() })),
+    })
+    .optional(),
+  // The owner confirmed they own the site and asked Atria to read it despite
+  // a robots.txt that blocks crawlers (e.g. a site hidden while in progress).
+  crawl: z.object({ ignoreRobots: z.boolean(), at: z.string() }).optional(),
 });
 export type Manifest = z.infer<typeof Manifest>;

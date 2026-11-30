@@ -22,6 +22,8 @@ It writes `.atria/<host>/reports/launch.md` and `.html`, filled in with the Work
 
 Read it. If the "Before you start" checklist shows verification has not passed, say so plainly and suggest `/atria:verify` first. Don't block the owner if they choose to go ahead anyway.
 
+**Parked items:** the report ends with **Parked for later** (from `/atria:readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `/atria:readiness` but don't block on it unless an item is ⛔.
+
 ## 2. Walk through it
 
 Give the owner the HTML guide's path. It reads best in a browser. Then summarise the seven steps in a few lines:

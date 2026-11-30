@@ -100,7 +100,7 @@ export async function deployCheck(ws: Workspace, opts: { site?: string; online?:
     const signedIn = who.ok && !/not authenticated|You are not/i.test(who.out);
     const account = who.out.match(/associated with the email (\S+)/)?.[1];
     add({ id: 'cloudflare', label: 'Cloudflare signed in', status: signedIn ? 'ok' : 'todo', detail: signedIn ? (account ? `Signed in as ${account.replace(/\.$/, '')}` : 'Signed in') : 'Not signed in.', fix: signedIn ? undefined : 'npx wrangler login' });
-  } else add({ id: 'cloudflare', label: 'Cloudflare signed in', status: 'todo', detail: 'Not checked (install dependencies first).', fix: 'npx wrangler whoami' });
+  } else add({ id: 'cloudflare', label: 'Cloudflare signed in', status: 'todo', detail: opts.online === false ? 'Not checked (offline run).' : 'Not checked (install dependencies first).', fix: 'npx wrangler whoami' });
 
   // ---- where staging lives ----
   add({

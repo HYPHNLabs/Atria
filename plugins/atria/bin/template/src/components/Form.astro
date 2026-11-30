@@ -1,0 +1,41 @@
+---
+// Forms keep working after WordPress is gone:
+// - forms that post to an outside provider (Kit, Mailchimp, HubSpot,
+//   Formspree) keep their original action and hidden fields;
+// - plugin forms (Contact Form 7, Gravity, WPForms…) post to this site's
+//   Worker at /api/forms/<id>, which checks Turnstile and emails the result.
+import { site } from '../lib/site';
+interface Props { id: string }
+const form = site.forms.find((f) => f.id === Astro.props.id);
+const action = form ? (form.external && form.action ? form.action : `/api/forms/${form.id}`) : '#';
+const turnstile = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+---
+{form && (
+  <form method={form.method || 'post'} action={action} class="not-prose my-8 rounded-2xl border border-line bg-surface p-6 sm:p-8 grid gap-4 max-w-xl" data-atria-form={form.id}>
+    {form.hidden.map((h) => <input type="hidden" name={h.name} value={h.value} />)}
+    {!form.external && <input type="hidden" name="_atria_return" value={Astro.url.pathname} />}
+    {!form.external && <div aria-hidden="true" style="position:absolute;left:-9999px"><label>Leave empty<input type="text" name="_atria_hp" tabindex="-1" autocomplete="off" /></label></div>}
+    {form.fields.map((f, i) => {
+      const id = `${form.id}-${i}`;
+      const label = f.label ?? f.name.replace(/[-_]/g, ' ');
+      return f.type === 'textarea' ? (
+        <label for={id} class="grid gap-1.5 text-sm font-medium">{label}{f.required && <span class="sr-only"> (required)</span>}
+          <textarea id={id} name={f.name} required={f.required} rows="5" class="rounded-lg border border-line bg-white px-3 py-2 font-normal" />
+        </label>
+      ) : f.type === 'select' ? (
+        <label for={id} class="grid gap-1.5 text-sm font-medium">{label}
+          <select id={id} name={f.name} required={f.required} class="rounded-lg border border-line bg-white px-3 py-2 font-normal">{f.options.map((o) => <option>{o}</option>)}</select>
+        </label>
+      ) : f.type === 'checkbox' || f.type === 'radio' ? (
+        <label for={id} class="flex items-start gap-2 text-sm"><input id={id} type={f.type} name={f.name} required={f.required} class="mt-1" />{label}</label>
+      ) : (
+        <label for={id} class="grid gap-1.5 text-sm font-medium">{label}
+          <input id={id} type={f.type} name={f.name} required={f.required} class="h-11 rounded-lg border border-line bg-white px-3 font-normal" />
+        </label>
+      );
+    })}
+    {!form.external && turnstile && <div class="cf-turnstile" data-sitekey={turnstile} />}
+    <button type="submit" class="h-11 rounded-lg bg-primary px-5 text-white font-medium justify-self-start hover:opacity-90">{form.submitLabel ?? 'Send'}</button>
+    {!form.external && turnstile && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
+  </form>
+)}

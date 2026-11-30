@@ -29,6 +29,8 @@ Read `.atria/<host>/reports/verify.md` and tell the owner, in plain words:
 - what blocks launch, grouped by kind (the report gives the likely fix for each kind)
 - the warnings, briefly
 
+**Parked items:** the report ends with **Parked for later** (from `/atria:readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `/atria:readiness` but don't block on it unless an item is ⛔.
+
 The HTML report (path in the output) has the full per-URL table and screenshot diffs. Point the owner to it.
 
 ## 3. Fix or approve each difference
@@ -60,4 +62,4 @@ Run step 1 again. Repeat until there are **no blocking differences** and the sco
 
 ## 5. Next step
 
-When it passes, offer `/atria:launch <site>`. It plans the switch from WordPress to the new site, and the owner approves every step. Don't start it yourself.
+When it passes, offer `/atria:launch <site>`. It writes a go-live guide for this site that the owner follows; Atria changes nothing itself. Don't start it yourself.

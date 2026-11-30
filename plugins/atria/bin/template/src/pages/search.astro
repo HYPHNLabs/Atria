@@ -1,0 +1,21 @@
+---
+// Static site search (Pagefind). The index is built after `astro build`.
+import Base from '../layouts/Base.astro';
+---
+<Base>
+  <section class="section-atria">
+    <div class="container-atria max-w-3xl">
+      <h1>Search</h1>
+      <link href="/pagefind/pagefind-ui.css" rel="stylesheet" />
+      <div id="search" class="mt-8"></div>
+      <script is:inline src="/pagefind/pagefind-ui.js"></script>
+      <script is:inline>
+        window.addEventListener('DOMContentLoaded', function () {
+          var ui = new PagefindUI({ element: '#search', showSubResults: true, showImages: false });
+          var q = new URLSearchParams(location.search).get('q');
+          if (q) ui.triggerSearch(q);
+        });
+      </script>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../lib/site';
+const items = (site.menus.primary ?? []).slice(0, 6);
+---
+<Base>
+  <section class="mx-auto max-w-2xl px-4 sm:px-6 py-24 text-center">
+    <p class="text-sm font-medium text-primary">404</p>
+    <h1 class="mt-2 text-4xl sm:text-5xl font-semibold">Page not found</h1>
+    <p class="mt-4 text-muted">The page you're looking for isn't here. Try one of these instead.</p>
+    <ul class="mt-8 flex flex-wrap justify-center gap-2">
+      {items.map((i) => <li><a href={i.href} class="inline-flex h-11 items-center rounded-lg border border-line px-4 text-sm hover:border-primary">{i.label}</a></li>)}
+    </ul>
+  </section>
+</Base>

@@ -2,6 +2,7 @@
 // atria <command> <url> [options]
 //
 //   audit     inventory the site and score how it can be migrated
+//   readiness record the owner's checklist answers in the manifest; show what is parked
 //   extract   pull content, media, menus and forms into the manifest
 //   baseline  freeze SEO fields and screenshots of every URL (before changes)
 //   deploy    preflight checks and steps for a staging deploy
@@ -16,7 +17,9 @@ import { auditMarkdown } from './report/audit-md.ts';
 import { auditPage } from './report/audit-html.ts';
 import { originOf } from './urls.ts';
 import { loadManifest, saveManifest, workspaceFor } from './workspace.ts';
-import { setConcurrency } from './http.ts';
+import { get, guardRobots, setConcurrency } from './http.ts';
+import { robotsAllows, robotsRules } from './robots.ts';
+import { blockingFor, parkedMarkdown, readinessMarkdown, syncReadiness, type ReadinessSync, type Step } from './readiness/index.ts';
 
 const [, , command, target, ...rest] = process.argv;
 const flag = (name: string) => {
@@ -27,9 +30,10 @@ const quiet = process.argv.includes('--json') || process.argv.includes('--md');
 const log = (s: string) => (quiet ? console.error : console.log)(`· ${s}`);
 
 function usage(code = 1): never {
-  console.log(`Usage: atria <audit|extract|baseline|verify|run> <url> [options]
+  console.log(`Usage: atria <command> <url> [options]
 
   audit <url> [--md|--json]           sample-based audit: features, readiness, plan → reports/audit.{md,html,json}
+  readiness <url> [--md]              sync readiness.json answers into the manifest → reports/readiness.{md,html}
   extract <url> [--limit n | --only /a/,/b/] [--wxr export.xml] [--md]
                                       content, layout outline, media, menus, forms → manifest
   seo <url> [--limit n | --only /a/,/b/] [--redirects plugin.csv] [--gsc pages.csv] [--screenshots] [--md]
@@ -50,7 +54,9 @@ function usage(code = 1): never {
                                       generate the Astro site (keeps refined components)
   run <url>                           audit + extract + baseline
 
-Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria`);
+Options: --concurrency <n> (default 4). Workspace: $ATRIA_HOME or ./.atria
+         --ignore-robots   read a site whose robots.txt blocks crawlers; only for the owner's
+                           own site (recorded in the manifest so later steps don't ask again)`);
   process.exit(code);
 }
 
@@ -62,11 +68,52 @@ const origin = originOf(target);
 const ws = workspaceFor(origin);
 const manifest = await loadManifest(ws, origin);
 
+// Readiness answers travel with the manifest: every command re-syncs them so
+// parked items show in its report.
+let readinessSync: ReadinessSync | null = null;
+async function refreshReadiness() {
+  readinessSync = await syncReadiness(ws, manifest);
+  if (readinessSync) await saveManifest(ws, manifest);
+  for (const w of readinessSync?.warnings ?? []) console.error(`  [readiness] ${w}`);
+}
+
+/** Report Markdown plus the "Parked for later" section for this step. */
+function withParked(md: string, step: Step) {
+  const section = parkedMarkdown(manifest, step);
+  return section ? `${md.trimEnd()}\n\n${section}` : md;
+}
+function warnBlocking(step: Step) {
+  for (const label of blockingFor(manifest, step)) console.error(`  [parked] ${label} is needed before /atria:${step} can finish`);
+}
+
+// Honour the site's robots.txt for every request to the site being migrated.
+async function respectRobots() {
+  if (flag('ignore-robots')) {
+    manifest.crawl = { ignoreRobots: true, at: new Date().toISOString() };
+    await saveManifest(ws, manifest);
+  }
+  if (manifest.crawl?.ignoreRobots) {
+    log('robots.txt not applied: the owner confirmed this is their own site (--ignore-robots)');
+    return guardRobots(null);
+  }
+  const res = await get(new URL(origin).origin + '/robots.txt', { accept: 'text/plain' });
+  if (res.status !== 200) return guardRobots(null);
+  const rules = robotsRules(res.body);
+  const home = new URL(origin).pathname.replace(/\/$/, '') + '/';
+  if (!robotsAllows(rules, home))
+    throw new Error(
+      `robots.txt on ${new URL(res.url).origin} asks crawlers${rules.group === 'AtriaBot' ? ' (AtriaBot by name)' : ''} not to read ${home}. Atria respects that. If this is your own site and it is hidden on purpose (for example "Discourage search engines" is on), re-run with --ignore-robots.`,
+    );
+  guardRobots(new URL(res.url).origin, rules);
+  if (rules.disallow.length) log(`robots.txt: ${rules.disallow.length} disallowed path rule${rules.disallow.length === 1 ? '' : 's'} respected`);
+}
+
 async function doAudit() {
   const audit = await runAudit(target, log);
   manifest.audit = audit;
   manifest.origin = audit.origin;
   await saveManifest(ws, manifest);
+  await refreshReadiness();
   await mkdir(ws.reportsDir, { recursive: true });
   const md = auditMarkdown(audit);
   await writeFile(join(ws.reportsDir, 'audit.md'), md);
@@ -79,6 +126,22 @@ async function doAudit() {
   console.log(`Report: ${join(ws.reportsDir, 'audit.md')} (+ .html, .json)`);
 }
 
+async function doReadiness() {
+  if (!manifest.audit) throw new Error(`No audit for ${origin}. Run: atria audit ${origin}`);
+  const sync = readinessSync!;
+  const md = readinessMarkdown(manifest, sync);
+  await mkdir(ws.reportsDir, { recursive: true });
+  await writeFile(join(ws.reportsDir, 'readiness.md'), md);
+  await writeFile(join(ws.reportsDir, 'readiness.html'), markdownHtml(`Readiness — ${new URL(manifest.origin).host}`, md));
+  // A secret in the answers is refused outright: the owner must remove it.
+  if (sync.secrets.length) process.exitCode = 1;
+  if (flag('md')) return void process.stdout.write(md);
+  const count = (...s: string[]) => sync.rows.filter((r) => s.includes(r.status)).length;
+  console.log(`Readiness: ${count('provided', 'decided', 'not-needed')} answered · ${manifest.parked.length} parked · ${count('open')} not answered · ${count('ready', 'optional')} ready or optional`);
+  for (const p of manifest.parked) console.log(`  [parked] ${p.item}: ${p.default}`);
+  console.log(`Recorded in ${ws.manifestFile}\nReport: ${join(ws.reportsDir, 'readiness.md')} (+ .html)`);
+}
+
 async function doExtract() {
   const { runExtract } = await import('./extract/index.ts');
   if (!manifest.audit) await doAudit();
@@ -88,13 +151,14 @@ async function doExtract() {
   await saveManifest(ws, manifest);
   const e = manifest.extraction;
   const { extractMarkdown } = await import('./report/extract-md.ts');
-  const md = extractMarkdown(manifest.origin, e);
+  const md = withParked(extractMarkdown(manifest.origin, e), 'extract');
   await mkdir(ws.reportsDir, { recursive: true });
   await writeFile(join(ws.reportsDir, 'extract.md'), md);
   await writeFile(join(ws.reportsDir, 'extract.html'), markdownHtml(`Extraction — ${new URL(manifest.origin).host}`, md));
   if (flag('md')) return void process.stdout.write(md);
   console.log(`\nExtracted ${e.entries.length}${e.entries.length < e.scope.total ? ` of ${e.scope.total}` : ''} entries (${e.method}), ${e.media.length} media, ${e.forms.length} forms, ${Object.keys(e.menus).length} menus`);
   for (const w of e.warnings) console.log(`  [warn] ${w}`);
+  warnBlocking('extract');
   console.log(`Report: ${join(ws.reportsDir, 'extract.md')} (+ .html)`);
 }
 
@@ -125,7 +189,7 @@ async function doSeo() {
   const summary = await runBaseline(manifest.audit!, ws, { screenshots: flag('screenshots') !== undefined, log, manifest, limit, only });
   const plan = await buildSeoPlan(manifest.audit!, ws, { redirectsCsv: flag('redirects'), searchConsoleCsv: flag('gsc'), scoped: Boolean(only?.length || limit) });
   await writeFile(join(ws.root, 'seo.json'), JSON.stringify(plan, null, 2));
-  const md = seoMarkdown(plan);
+  const md = withParked(seoMarkdown(plan), 'seo');
   await mkdir(ws.reportsDir, { recursive: true });
   await writeFile(join(ws.reportsDir, 'seo.md'), md);
   await writeFile(join(ws.reportsDir, 'seo.html'), markdownHtml(`SEO freeze — ${new URL(manifest.origin).host}`, md));
@@ -157,7 +221,7 @@ async function doLook() {
   await writeFile(join(designDir, 'components.json'), JSON.stringify(components, null, 2));
   await writeFile(join(designDir, 'tokens.json'), JSON.stringify(tokens, null, 2));
   await writeFile(join(designDir, 'tokens.css'), tokensCss(tokens));
-  const md = lookMarkdown(manifest.origin, design, tokens, components, (f) => relative(ws.reportsDir, f));
+  const md = withParked(lookMarkdown(manifest.origin, design, tokens, components, (f) => relative(ws.reportsDir, f)), 'look');
   await mkdir(ws.reportsDir, { recursive: true });
   await writeFile(join(ws.reportsDir, 'look.md'), md);
   await writeFile(join(ws.reportsDir, 'look.html'), markdownHtml(`Look and feel — ${new URL(manifest.origin).host}`, md));
@@ -178,7 +242,11 @@ async function doLookCompare() {
   });
   const pages = flag('only')?.split(',').map((x) => x.trim()) ?? design.pages;
   const outDir = join(ws.root, 'design', 'compare');
-  const fresh = await captureDesign(originOf(candidate), pages, outDir, '[data-section]', log);
+  // Builder pages render as [data-section] blocks; prose pages (classic and
+  // block themes) render as one article, compared as the article and its body
+  // like the old page's article and .entry-content.
+  const prose = 'article:not(:has([data-section]))';
+  const fresh = await captureDesign(originOf(candidate), pages, outDir, `[data-section], ${prose}, ${prose} > .prose`, log);
   const rows: string[] = ['# Section comparison', '', `Old site vs \`${candidate}\` (desktop, 1440px). Match is pixel similarity over the shared area; layout and copy matter more than exact pixels.`, '', '| Page | # | Heading | Match | Old | New |', '|---|---|---|---|---|---|'];
   const { relative } = await import('node:path');
   for (const page of pages) {
@@ -204,13 +272,14 @@ async function doFeatures() {
   if (!manifest.audit || !manifest.extraction) throw new Error(`Run atria audit and atria extract for ${origin} first.`);
   const plan = await buildFeaturePlan(manifest.audit, manifest.extraction, ws);
   await writeFile(join(ws.root, 'features.json'), JSON.stringify(plan, null, 2));
-  const md = featuresMarkdown(new URL(manifest.origin).host, plan);
+  const md = withParked(featuresMarkdown(new URL(manifest.origin).host, plan), 'features');
   await mkdir(ws.reportsDir, { recursive: true });
   await writeFile(join(ws.reportsDir, 'features.md'), md);
   await writeFile(join(ws.reportsDir, 'features.html'), markdownHtml(`Features — ${new URL(manifest.origin).host}`, md));
   if (flag('md')) return void process.stdout.write(md);
   console.log(`Forms ${plan.forms.length} · popups ${plan.popups.length} · search ${plan.search.enabled ? 'on' : 'off'} · tags ${plan.analytics.tags.length} (consent ${plan.analytics.consent}) · ${plan.open.length} open questions`);
   for (const o of plan.open) console.log(`  [needs input] ${o}`);
+  warnBlocking('features');
   console.log(`Report: ${join(ws.reportsDir, 'features.md')} · plan: ${join(ws.root, 'features.json')}`);
 }
 
@@ -235,13 +304,14 @@ async function doDeploy() {
   const { deployCheck, readDeploySettings } = await import('./deploy/index.ts');
   const { deployMarkdown } = await import('./report/deploy-md.ts');
   const check = await deployCheck(ws, { site: flag('site'), online: flag('offline') === undefined });
-  const md = deployMarkdown(new URL(manifest.origin).host, check, await readDeploySettings(ws));
+  const md = withParked(deployMarkdown(new URL(manifest.origin).host, check, await readDeploySettings(ws)), 'deploy');
   await mkdir(ws.reportsDir, { recursive: true });
   await writeFile(join(ws.reportsDir, 'deploy.md'), md);
   await writeFile(join(ws.reportsDir, 'deploy.html'), markdownHtml(`Deploy — ${new URL(manifest.origin).host}`, md));
   if (flag('json')) return void console.log(JSON.stringify(check, null, 2));
   if (flag('md')) return void process.stdout.write(md);
   for (const c of check.checks) console.log(`${{ ok: '✓', todo: '·', blocker: '✗', info: 'i' }[c.status]} ${c.label}: ${c.detail}${c.fix && c.status !== 'ok' ? `  → ${c.fix}` : ''}`);
+  warnBlocking('deploy');
   console.log(`\n${check.ready ? 'Ready for a staging deploy.' : 'Not ready yet.'} Report: ${join(ws.reportsDir, 'deploy.md')}`);
   if (check.checks.some((c) => c.status === 'blocker')) process.exitCode = 1;
 }
@@ -249,11 +319,12 @@ async function doDeploy() {
 async function doLaunch() {
   // A written guide only: the owner connects GitHub, sets the domain and tells Google.
   const { launchGuide } = await import('./launch/guide.ts');
-  const md = await launchGuide(ws, manifest);
+  const md = withParked(await launchGuide(ws, manifest), 'launch');
   await mkdir(ws.reportsDir, { recursive: true });
   await writeFile(join(ws.reportsDir, 'launch.md'), md);
   await writeFile(join(ws.reportsDir, 'launch.html'), markdownHtml(`Launch guide — ${new URL(manifest.origin).host}`, md));
   if (flag('md')) return void process.stdout.write(md);
+  warnBlocking('launch');
   console.log(`Launch guide: ${join(ws.reportsDir, 'launch.md')} (+ .html)`);
 }
 
@@ -275,7 +346,7 @@ async function doVerify() {
     screenshots: flag('no-screenshots') === undefined,
     log,
   });
-  const md = verifyMarkdown(result);
+  const md = withParked(verifyMarkdown(result), 'verify');
   await writeFile(join(ws.reportsDir, 'verify.md'), md);
   await writeFile(join(ws.root, 'verify.json'), JSON.stringify({ score: result.score, pass: result.pass, failures: result.failures, candidate: result.candidate, staging: result.staging, verifiedAt: result.verifiedAt, report: result.reportFile }, null, 2));
   if (flag('md')) {
@@ -290,9 +361,15 @@ async function doVerify() {
 }
 
 try {
+const CRAWLS = ['audit', 'extract', 'baseline', 'seo', 'look', 'run'];
+if (CRAWLS.includes(command)) await respectRobots();
+if (command !== 'audit') await refreshReadiness();
 switch (command) {
   case 'audit':
     await doAudit();
+    break;
+  case 'readiness':
+    await doReadiness();
     break;
   case 'extract':
     await doExtract();
