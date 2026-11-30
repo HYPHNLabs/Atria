@@ -1,8 +1,14 @@
 // Integration test (needs network): proves the verifier catches seeded
-// regressions. A local proxy serves the real pilot site (example.com) with
+// regressions. A local proxy serves a real site you have already audited with
 // deliberate breakage; the verifier must flag each one and pass nothing.
 //
-//   ATRIA_IT=1 node --test test/verify-regressions.test.ts
+//   ATRIA_IT_SITE=https://example.com \
+//   ATRIA_IT_PAGES=/contact/,/about/,/some-post/,/privacy-policy/ \
+//   node --test test/verify-regressions.test.ts
+//
+// ATRIA_IT_PAGES lists four existing pages: the one to remove, the one to
+// retitle, the one to give a staging canonical, and the one to redirect home.
+// The site's baseline must already exist in .atria/<host> at the repo root.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -12,18 +18,16 @@ import { join, resolve } from 'node:path';
 import { runVerify } from '../src/verify/index.ts';
 import { loadManifest, workspaceFor } from '../src/workspace.ts';
 
-const UPSTREAM = 'https://example.com';
-const BREAK = {
-  missingPage: '/contact/',
-  retitled: '/about/',
-  stagingCanonical: '/the-clarity-playbook/',
-  redirectedHome: '/privacy-policy/',
-};
+const UPSTREAM = (process.env.ATRIA_IT_SITE ?? '').replace(/\/$/, '');
+const HOST = UPSTREAM ? new URL(UPSTREAM).host : '';
+const [missingPage, retitled, stagingCanonical, redirectedHome] = (process.env.ATRIA_IT_PAGES ?? '').split(',');
+const BREAK = { missingPage, retitled, stagingCanonical, redirectedHome };
+const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-test('verifier flags every seeded regression', { skip: !process.env.ATRIA_IT, timeout: 600_000 }, async () => {
+test('verifier flags every seeded regression', { skip: !UPSTREAM || !redirectedHome, timeout: 600_000 }, async () => {
   // Work on a copy of the real baseline so the test never mutates it.
   const home = await mkdtemp(join(tmpdir(), 'atria-it-'));
-  await cp(resolve('../../.atria/example.com'), join(home, 'example.com'), { recursive: true });
+  await cp(resolve('../../.atria', HOST), join(home, HOST), { recursive: true });
   const ws = workspaceFor(UPSTREAM, home);
   const manifest = await loadManifest(ws, UPSTREAM);
 
@@ -48,7 +52,7 @@ test('verifier flags every seeded regression', { skip: !process.env.ATRIA_IT, ti
       body = body.replace(/<title>[^<]*<\/title>/, '<title>About</title>').replace(/<meta name="description"[^>]*>/, '');
     }
     if (typeof body === 'string' && path === BREAK.stagingCanonical) {
-      body = body.replace(/<link rel="canonical" href="https:\/\/example\.co/, '<link rel="canonical" href="https://staging.example.workers.dev');
+      body = body.replace(new RegExp(`<link rel="canonical" href="https?://${escapeRe(HOST)}`), '<link rel="canonical" href="https://staging.example.workers.dev');
     }
     res.writeHead(up.status, headers).end(body);
   });
