@@ -44,3 +44,17 @@ Requires Node 22+. This plugin contains only skills. Each step runs the Atria CL
 To run the skills against a local build of the CLI, see CONTRIBUTING.md in the repository.
 
 The Codex package in `plugins/atria-codex` is generated from this folder. After changing anything here, run `pnpm build:codex` from the repo root.
+
+## Data and network access
+
+Atria runs on your computer. HYPHNLabs runs no server for it, and Atria sends no telemetry or usage data to HYPHNLabs or anyone else.
+
+What it contacts, and when:
+
+- The site you name: Atria reads its public pages, `robots.txt` and sitemaps, and looks up its DNS records. It respects `robots.txt` unless you tell it otherwise.
+- npm: the first run of a step downloads the Atria CLI ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria)).
+- Playwright's download servers: only if you agree to the one-time browser setup for screenshots.
+- GitHub, through your own `gh` sign-in: only in the deploy step, to create a private repository for the new site.
+- Cloudflare, through your own `wrangler` sign-in: only in the deploy and launch steps, to deploy the new site to your account.
+
+What it stores: reports, the site's extracted content, screenshots and your readiness answers, all in `.atria/<site>/` in the folder you run it from. Public pages can include names or email addresses (an author name, a contact address), so these files can too. Nothing leaves your computer except the deploys above, which go to your own GitHub and Cloudflare accounts.
