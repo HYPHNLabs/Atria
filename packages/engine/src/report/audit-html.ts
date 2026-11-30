@@ -148,7 +148,7 @@ export function auditPage(a: Audit, opts: { showEstimate?: boolean } = {}): stri
 
   const body = `
 <header class="top">
-  <div class="brand"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="5" fill="currentColor"/><path d="M5.5 12.5 9 5l3.5 7.5" stroke="var(--surface)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Atria</div>
+  <div class="brand"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="currentColor"/><circle cx="17" cy="17" r="4.5" fill="currentColor"/><circle cx="17" cy="7" r="2.5" fill="currentColor"/><circle cx="7" cy="17" r="2.5" fill="currentColor"/></svg>Atria</div>
   <div class="top-meta">Migration audit · ${esc(dateLabel)}</div>
 </header>
 
