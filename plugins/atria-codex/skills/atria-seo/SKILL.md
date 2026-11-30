@@ -37,13 +37,15 @@ Read `.atria/<host>/reports/seo.md` and summarise it:
 - sitemaps, robots.txt, structured data types
 - the URL rules (https, www, trailing slash, 404)
 
+**Parked items:** the report ends with **Parked for later** (from `$atria-readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `$atria-readiness` but don't block on it unless an item is ⛔.
+
 ## 3. Full freeze, with approval
 
 Ask the user:
 - **Freeze the whole site** (all URLs; HTTP only, no screenshots)
 - **Stop here**
 
-Then run without `--limit`. This is needed before launch: verification can only check URLs that were frozen. If screenshots will be wanted for the look step, add `--screenshots`.
+Then run without `--limit`. This is needed before launch: verification can only check URLs that were frozen. If screenshots will be wanted for the look step, add `--screenshots`. If it stops because it **needs a headless browser** (Playwright + Chromium), explain that this one-time setup downloads about 150 MB into `~/.atria/runtime` and ask before running the exact command it printed. On yes, run it, then re-run the step.
 
 ## 4. Preserve-or-fix decisions
 

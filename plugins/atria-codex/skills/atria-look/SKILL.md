@@ -15,6 +15,8 @@ The engine produces a strong first version: tokens, a component per section shap
 
 The site is the address the user gave, with any options they added. You need `.atria/<host>/manifest.json` with an extraction; if it's missing, run `$atria-extract` first. `$atria-seo` should have run too, because the build applies every SEO field from that freeze.
 
+Also read `.atria/<host>/reports/audit.json` (the plan's look step names the sliders, galleries, animations and fonts to rebuild) and `.atria/<host>/readiness.json` if present (for example a parked `media-storage` decision).
+
 ## 2. Choose the mode
 
 Ask the user, unless the argument already says:
@@ -29,13 +31,20 @@ Run:
 "<plugin-root>/bin/atria" look "<site>" --mode <mode>
 ```
 
-By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages. Then read `.atria/<host>/reports/look.md` and show the owner, briefly:
+By default it reads 3 pages, builder pages first. Use `--only` to pick specific pages.
+
+If it stops because it **needs a headless browser** (Playwright + Chromium), explain that this one-time setup downloads about 150 MB into `~/.atria/runtime` and ask before running the exact command it printed. On yes, run it, then re-run the step.
+
+Then read `.atria/<host>/reports/look.md` and show the owner, briefly:
 - fonts and type scale
 - palette and primary colour
 - button style
 - the component list (name, how often it's used, example pages)
 
 Ask whether anything looks wrong, for example a wrong primary colour. Tokens live in `.atria/<host>/design/tokens.json`. Edit that file, never the generated CSS, then continue.
+
+**Parked items:** the report ends with **Parked for later** (from `$atria-readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `$atria-readiness` but don't block on it unless an item is ⛔.
+
 
 ## 4. Build a sample
 

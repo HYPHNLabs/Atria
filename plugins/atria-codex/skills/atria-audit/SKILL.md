@@ -29,6 +29,8 @@ It prints progress, then where the report was written: `.atria/<host>/reports/au
 
 If the command fails because Node is missing or older than 22, tell the user to install Node 22+ and stop.
 
+If it stops because **robots.txt asks crawlers not to read the site**, explain that Atria respects robots.txt. Ask the user whether this is their own site, hidden on purpose (for example WordPress's "Discourage search engines" setting, or a site still in progress). Only if they confirm, re-run with `--ignore-robots`; the choice is remembered for later steps. Otherwise stop. Pages that robots.txt disallows on an otherwise open site are left out and listed in the findings.
+
 ## 3. Report back in chat
 
 Write a short summary. Don't paste the whole report. Use the data in `audit.json` and nothing else; never invent numbers.

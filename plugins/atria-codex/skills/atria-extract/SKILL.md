@@ -65,6 +65,8 @@ Check each of the following and report what you find in plain words. Don't paste
 
 If something is wrong, explain it and what it means for the migration. Don't edit the engine's output by hand.
 
+**Parked items:** the report ends with **Parked for later** (from `$atria-readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `$atria-readiness` but don't block on it unless an item is ⛔.
+
 ## 5. Full run, only with the user's approval
 
 Ask the user:

@@ -26,6 +26,8 @@ Read `.atria/<host>/reports/features.md` and summarise it for the owner:
 - **Tracking tags:** which ones, and whether a consent banner is needed.
 - **Embeds** that carry over unchanged.
 
+**Parked items:** the report ends with **Parked for later** (from `$atria-readiness`). Tell the owner about any item marked ⛔ (this step can't finish without it) or ⚠️ (this step runs with the fallback shown). If the checklist hasn't been walked yet, the section says so; suggest `$atria-readiness` but don't block on it unless an item is ⛔.
+
 ## 2. Settle the open questions
 
 The report's "Still needed from you" lists them. Ask the user, one topic at a time:
