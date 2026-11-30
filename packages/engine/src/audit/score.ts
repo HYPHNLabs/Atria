@@ -82,7 +82,6 @@ export function scoreAudit(tech: DetectedTech, counts: Record<string, number>, h
   const mult = { low: 1, medium: 1.6, high: 2.5, refer: 4 }[level];
   const hoursLow = Math.round(base * mult);
   const hoursHigh = Math.round(base * mult * 2);
-  const price = { low: [1500, 2000], medium: [2000, 3000], high: [3000, 5000], refer: [0, 0] }[level];
 
   return {
     complexity: { score, level, reasons },
@@ -90,6 +89,6 @@ export function scoreAudit(tech: DetectedTech, counts: Record<string, number>, h
     waitlist,
     replacements,
     findings,
-    estimate: { tier: milestone === 'refer' ? 'Human-assisted (quote on call)' : 'Refresh', hoursLow, hoursHigh, priceLow: price[0], priceHigh: price[1], currency: 'USD' },
+    estimate: { tier: milestone === 'refer' ? 'Human-assisted' : 'Refresh', hoursLow, hoursHigh },
   };
 }

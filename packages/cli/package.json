@@ -1,6 +1,6 @@
 {
   "name": "@hyphnlabs/atria",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The Atria CLI: audit a WordPress site and migrate it to Astro on Cloudflare, step by step. Used by the Atria plugins for Claude Code and Codex.",
   "type": "module",
   "bin": {

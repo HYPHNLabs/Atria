@@ -24,7 +24,7 @@ export function auditMarkdown(a: Audit): string {
   L.push(`| Complexity | **${a.complexity.level}** ${a.complexity.reasons.length ? `(${a.complexity.reasons.join('; ')})` : ''} |`);
   L.push(`| Built with | ${a.tech.wordpress ? `WordPress ${a.tech.version ?? ''}` : 'Not WordPress'}, theme \`${a.tech.theme ?? '?'}\` (${a.themeType}), extraction playbook: **${a.extractPlaybook}** |`);
   L.push(`| Hosting / DNS | ${host.hosting ?? host.server ?? 'unknown'} · DNS at ${host.dnsProvider ?? 'unknown'}${host.onCloudflare ? ' (already on Cloudflare)' : ''} |`);
-  L.push(`| Estimate | ${a.estimate.priceHigh ? `$${a.estimate.priceLow.toLocaleString()}–${a.estimate.priceHigh.toLocaleString()}, ` : ''}${a.estimate.hoursLow}–${a.estimate.hoursHigh} h (${a.estimate.tier}) |`);
+  L.push(`| Effort | ${a.estimate.hoursLow}–${a.estimate.hoursHigh} h (${a.estimate.tier}) |`);
   const blockers = a.findings.filter((f) => f.severity === 'block');
   if (blockers.length) L.push('', `**Blocking:** ${blockers.map((b) => b.message).join(' · ')}`);
   L.push('');

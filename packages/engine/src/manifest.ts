@@ -56,7 +56,7 @@ export const Audit = z.object({
   waitlist: z.array(z.enum(['content-M2', 'commerce-M3'])),
   replacements: z.array(z.object({ feature: z.string(), detected: z.string(), replacement: z.string() })),
   findings: z.array(Finding),
-  estimate: z.object({ tier: z.string(), hoursLow: z.number(), hoursHigh: z.number(), priceLow: z.number(), priceHigh: z.number(), currency: z.string() }),
+  estimate: z.object({ tier: z.string(), hoursLow: z.number(), hoursHigh: z.number() }),
   // v1 audit engine (sample-based):
   sample: z.array(z.object({ path: z.string(), type: z.string(), status: z.number(), builders: z.array(z.string()) })).default([]),
   themeType: z.enum(['block', 'classic']).default('classic'),
