@@ -2,13 +2,30 @@
 
 Atria audits a WordPress site and moves it to Astro on Cloudflare one step at a time. It keeps your pages, URLs and SEO, and checks the new site against the old one URL by URL before anything goes live.
 
-Atria is a plugin for **Claude Code** and for **Codex** (with ChatGPT using the same package). It runs on your own machine, and every step asks before it changes anything. It never touches your live site or your DNS.
+Atria is a plugin for **Claude Code** and **Codex**. It runs on your own machine, and every step asks before it changes anything. It never touches your live site or your DNS.
 
-By [HYPHN Labs](https://hyphnlabs.com) · [atria.hyphnlabs.com](https://atria.hyphnlabs.com) · Apache-2.0
+- Website: [atria.hyphnlabs.com](https://atria.hyphnlabs.com)
+- By [HYPHN Labs](https://hyphnlabs.com)
+- Licence: Apache-2.0
+
+## Why Atria
+
+- **Know before you move.** A read-only audit tells you what's on the site, what could break and what you need to have ready, before any work starts.
+- **Keep your search traffic.** Titles, descriptions, canonicals, schema, sitemaps and redirects are frozen first, so every old URL still works on the new site.
+- **Proof, not promises.** Verify compares staging with the original URL by URL and scores it out of 100. You fix or approve every difference.
+- **A faster, simpler site.** Static pages on Cloudflare, with forms, search and analytics rebuilt without WordPress plugins or a PHP host.
+- **You stay in control.** Every step asks first, staging is hidden from search, and going live is a guide you follow yourself.
+
+## Quick start
+
+1. Install the plugin (see [Claude Code](#install-in-claude-code) or [Codex](#install-in-codex) below).
+2. Open a new session in an empty folder.
+3. Run the audit: `/atria:audit example.com` in Claude Code, or `$atria-audit example.com` in Codex.
+4. Read the report in `.atria/<site>/reports/audit.html`, then carry on with the next step it suggests.
 
 ## The steps
 
-| Step | Claude Code | Codex / ChatGPT | What it does |
+| Step | Claude Code | Codex | What it does |
 |---|---|---|---|
 | Audit | `/atria:audit <site>` | `$atria-audit` | Read-only audit of 5–15 sample pages: what's on the site, what's at risk, a readiness checklist and a migration plan. Then asks whether to stop or carry on. |
 | Readiness | `/atria:readiness <site>` | `$atria-readiness` | Goes through the checklist with you (GitHub, Cloudflare, DNS, WordPress access, forms, popups, consent) and records each answer or parks it for later. |
@@ -38,14 +55,14 @@ From the Claude Code plugin directory, once Atria is listed: open `/plugin`, fin
 From this repository:
 
 ```
-/plugin marketplace add HYPHNLabs/atria
+/plugin marketplace add HYPHNLabs/Atria
 /plugin install atria@atria-marketplace
 ```
 
 Or from a terminal:
 
 ```bash
-claude plugin marketplace add HYPHNLabs/atria
+claude plugin marketplace add HYPHNLabs/Atria
 ```
 
 ```bash
@@ -58,12 +75,12 @@ To try a local checkout without installing it: `claude --plugin-dir ./plugins/at
 
 ## Install in Codex
 
-From the plugin directory in Codex or ChatGPT, once Atria is listed: search for **Atria** and add it.
+From the Codex plugin directory, once Atria is listed: search for **Atria** and add it.
 
 From this repository:
 
 ```bash
-codex plugin marketplace add HYPHNLabs/atria
+codex plugin marketplace add HYPHNLabs/Atria
 ```
 
 ```bash
@@ -74,7 +91,7 @@ From a local checkout, pass its path instead: `codex plugin marketplace add ./at
 
 Then start a new Codex session and type `$atria-audit example.com`, or `@atria audit example.com`.
 
-The skills need a shell and Node on your machine, so use them in Codex (CLI, IDE extension or desktop app). Chat surfaces without a local shell can't run the CLI.
+The skills need a shell and Node on your machine, so they're available in Codex only (CLI, IDE extension or desktop app), not in ChatGPT.
 
 ## How it's built
 
