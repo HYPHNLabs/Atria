@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as cheerio from 'cheerio';
-import { get, getJson } from '../http.ts';
+import { allowedByRobots, get, getJson } from '../http.ts';
 import type { Audit, ContentEntry, Extraction, FormDef, MediaItem } from '../manifest.ts';
 import { mainContent, snapshotHtml } from '../seo.ts';
 import { fileKey, pathOf, sameSite } from '../urls.ts';
@@ -130,7 +130,7 @@ export async function runExtract(audit: Audit, ws: Workspace, log: (s: string) =
   // Published entries missing from sitemaps still migrate (their URLs exist).
   if (!scoped)
     for (const [path, { type, item }] of restByPath) {
-      if (!targets.some((t) => t.path === path)) targets.push({ url: item.link, path, type, lastmod: item.modified ?? null, images: [], source: 'rest' });
+      if (!targets.some((t) => t.path === path) && allowedByRobots(item.link)) targets.push({ url: item.link, path, type, lastmod: item.modified ?? null, images: [], source: 'rest' });
     }
   const total = scoped ? allTargets.length : targets.length;
   if (scoped) log(`Extracting ${targets.length} of ${total} URLs (scoped)`);

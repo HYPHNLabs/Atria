@@ -1,6 +1,6 @@
 // Step 1: audit. Given only a URL, inventories the site and decides whether
 // and how it can be migrated. Read-only against the customer's site.
-import { get, getJson } from '../http.ts';
+import { allowedByRobots, get, getJson } from '../http.ts';
 import { Audit, type InventoryUrl } from '../manifest.ts';
 import { discoverSitemaps, typeFromSitemap, typeFromUrl } from '../sitemap.ts';
 import { originOf, pathOf } from '../urls.ts';
@@ -47,7 +47,9 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
   const { sitemaps, urls, truncated, listed } = await discoverSitemaps(finalOrigin, robots.sitemaps);
   log(`Sitemaps: ${sitemaps.length} files, ${urls.length} URLs`);
 
-  const inventory: InventoryUrl[] = urls.map((u) => {
+  // URLs robots.txt disallows are left out of the migration's view entirely.
+  const blocked = urls.filter((u) => !allowedByRobots(u.loc));
+  const inventory: InventoryUrl[] = urls.filter((u) => allowedByRobots(u.loc)).map((u) => {
     const path = pathOf(u.loc);
     const fromName = typeFromSitemap(u.sitemap);
     const type = fromName === 'generic' ? typeFromUrl(path) : fromName;
@@ -111,9 +113,13 @@ export async function runAudit(input: string, log: (s: string) => void = () => {
   const steps = plan(features, readinessItems, extractPlaybook, scored.milestone);
   if (internalTypes.length)
     scored.findings.push({ severity: 'info', area: 'content', message: `Non-public content types (layout blocks or templates, not pages): ${internalTypes.join(', ')}. Their output is captured from the rendered pages.` });
-  const unlisted = Object.entries(counts).filter(([t, n]) => t !== 'media' && n > inventory.filter((i) => i.type === t).length);
+  // Entries robots.txt hides are listed in sitemaps, just not read: not "missing".
+  const listedOf = (t: string) => inventory.filter((i) => i.type === t).length + blocked.filter((u) => typeFromSitemap(u.sitemap) === t).length;
+  const unlisted = Object.entries(counts).filter(([t, n]) => t !== 'media' && n > listedOf(t));
   if (unlisted.length)
-    scored.findings.push({ severity: 'warn', area: 'seo', message: `Published entries missing from sitemaps: ${unlisted.map(([t, n]) => `${t} ${n - inventory.filter((i) => i.type === t).length}`).join(', ')}. They will be migrated and their URLs kept.` });
+    scored.findings.push({ severity: 'warn', area: 'seo', message: `Published entries missing from sitemaps: ${unlisted.map(([t, n]) => `${t} ${n - listedOf(t)}`).join(', ')}. They will be migrated and their URLs kept.` });
+  if (blocked.length)
+    scored.findings.push({ severity: 'warn', area: 'content', message: `${blocked.length} sitemap URL${blocked.length === 1 ? ' is' : 's are'} disallowed by robots.txt and ${blocked.length === 1 ? 'was' : 'were'} not read (e.g. ${pathOf(blocked[0].loc)}). If they should migrate, allow AtriaBot in robots.txt or provide a WXR export.` });
   if (robots.disallowAll) scored.findings.unshift({ severity: 'warn', area: 'seo', message: 'robots.txt blocks all crawlers (Disallow: /). Check this is intended before migrating.' });
 
   return Audit.parse({
