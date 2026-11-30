@@ -1,9 +1,9 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "atria-marketplace",
-  "description": "Atria by HYPHN Labs: audit a WordPress site and migrate it to Astro on Cloudflare, one step at a time.",
+  "description": "Atria by HYPHNLabs: audit a WordPress site and migrate it to Astro on Cloudflare, one step at a time.",
   "owner": {
-    "name": "HYPHN Labs",
+    "name": "HYPHNLabs",
     "url": "https://hyphnlabs.com"
   },
   "plugins": [
@@ -17,7 +17,7 @@
       "homepage": "https://atria.hyphnlabs.com",
       "repository": "https://github.com/HYPHNLabs/Atria",
       "license": "Apache-2.0",
-      "author": { "name": "HYPHN Labs", "url": "https://hyphnlabs.com" }
+      "author": { "name": "HYPHNLabs", "url": "https://hyphnlabs.com" }
     }
   ]
 }

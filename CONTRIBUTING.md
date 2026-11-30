@@ -8,7 +8,7 @@ Atria audits WordPress sites and migrates them to Astro on Cloudflare. It works 
 - Atria never touches the live site or DNS. Go-live is a guide the owner follows.
 - Secrets never go into chat, reports, git or the generated site. They go through `wrangler secret put` in the owner's own terminal.
 - No telemetry and no calls to services other than the site being migrated, the owner's own GitHub and Cloudflare accounts, and the npm registry (which serves the pinned Atria CLI and, on request, Playwright).
-- HYPHN Labs owns and licenses the repository under Apache-2.0. Contributions must be your own work or carry compatible, documented provenance.
+- HYPHNLabs owns and licenses the repository under Apache-2.0. Contributions must be your own work or carry compatible, documented provenance.
 
 ## Where things live
 

@@ -16,7 +16,7 @@ Don't put a vulnerability or real private data in a public issue. Use GitHub Pri
 - The deploy step creates a private GitHub repository and a Cloudflare staging deployment hidden from search, each only after the owner says yes, using the owner's own `gh` and `wrangler` sign-ins.
 - Secrets are set by the owner with `wrangler secret put` in their own terminal. The skills tell the agent never to ask for them in chat or write them to files.
 - Atria never changes the live site or DNS. Launch is a guide the owner follows.
-- Atria sends no telemetry and has no HYPHN Labs server in the loop. Apart from the site and the owner's GitHub and Cloudflare accounts, the only other service it contacts is the npm registry, to download the pinned CLI (and, if the owner agrees, Playwright for screenshots).
+- Atria sends no telemetry and has no HYPHNLabs server in the loop. Apart from the site and the owner's GitHub and Cloudflare accounts, the only other service it contacts is the npm registry, to download the pinned CLI (and, if the owner agrees, Playwright for screenshots).
 
 ## In scope
 

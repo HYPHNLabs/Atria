@@ -5,7 +5,7 @@ Atria audits a WordPress site and moves it to Astro on Cloudflare one step at a 
 Atria is a plugin for **Claude Code** and **Codex**. It runs on your own machine, and every step asks before it changes anything. It never touches your live site or your DNS.
 
 - Website: [atria.hyphnlabs.com](https://atria.hyphnlabs.com)
-- By [HYPHN Labs](https://hyphnlabs.com)
+- By [HYPHNLabs](https://hyphnlabs.com)
 - Licence: Apache-2.0
 
 ## Why Atria
