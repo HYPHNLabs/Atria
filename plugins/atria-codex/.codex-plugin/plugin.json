@@ -1,7 +1,7 @@
 {
   "name": "atria",
   "version": "0.1.2",
-  "description": "Audit a WordPress site for migration to Astro on Cloudflare, then migrate it step by step: readiness, extraction, SEO, look and feel, features, staging deploy, verification and a go-live guide. Every step asks before it changes anything.",
+  "description": "Audit a WordPress site for migration to Astro on Cloudflare, then migrate it step by step: readiness, extraction, SEO, look and feel, features, staging deploy, verification and a go-live guide. Every step asks before it changes anything. Runs the open-source Atria CLI from npm (@hyphnlabs/atria) on your computer.",
   "author": {
     "name": "HYPHNLabs",
     "url": "https://hyphnlabs.com"
