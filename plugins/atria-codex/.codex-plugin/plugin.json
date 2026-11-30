@@ -1,0 +1,49 @@
+{
+  "name": "atria",
+  "version": "0.1.0",
+  "description": "Audit a WordPress site for migration to Astro on Cloudflare, then migrate it step by step: readiness, extraction, SEO, look and feel, features, staging deploy, verification and a go-live guide. Every step asks before it changes anything.",
+  "author": {
+    "name": "HYPHN Labs",
+    "url": "https://hyphnlabs.com"
+  },
+  "homepage": "https://atria.hyphnlabs.com",
+  "repository": "https://github.com/HYPHNLabs/atria",
+  "license": "Apache-2.0",
+  "keywords": [
+    "wordpress",
+    "astro",
+    "cloudflare",
+    "migration",
+    "seo",
+    "redirects",
+    "static-site",
+    "website-migration",
+    "cloudflare-workers",
+    "site-audit"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Atria",
+    "shortDescription": "WordPress to Astro migration",
+    "longDescription": "Atria audits a WordPress site and migrates it to Astro on Cloudflare one step at a time: audit, readiness checklist, content extraction, SEO freeze and redirect plan, look and feel, interactive features (forms, newsletter, popups, search, analytics), private staging deploy, URL-by-URL verification against the original, and an owner-followed go-live guide. Every step asks before it changes anything, and the live site and DNS are never touched. Runs locally with the bundled atria CLI (Node 22+), so it needs a local agent such as Codex with shell access.",
+    "developerName": "HYPHN Labs",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://atria.hyphnlabs.com",
+    "supportURL": "https://github.com/HYPHNLabs/atria/issues",
+    "privacyPolicyURL": "https://atria.hyphnlabs.com/privacy",
+    "termsOfServiceURL": "https://atria.hyphnlabs.com/terms",
+    "defaultPrompt": [
+      "Audit my WordPress site for a move to Astro",
+      "Freeze my site's SEO before migrating",
+      "Verify my staging site against the original"
+    ],
+    "brandColor": "#191919",
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
+  }
+}

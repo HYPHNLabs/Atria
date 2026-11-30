@@ -1,0 +1,20 @@
+{
+  "name": "atria-marketplace",
+  "interface": {
+    "displayName": "Atria by HYPHN Labs"
+  },
+  "plugins": [
+    {
+      "name": "atria",
+      "source": {
+        "source": "local",
+        "path": "./plugins/atria-codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

@@ -1,36 +1,120 @@
 # Atria
 
-Moves WordPress sites to Astro on Cloudflare, keeping pages, URLs and SEO, and proves nothing broke with a per-URL verification report.
+Atria audits a WordPress site and moves it to Astro on Cloudflare one step at a time. It keeps your pages, URLs and SEO, and checks the new site against the old one URL by URL before anything goes live.
 
-- Plan: [PLAN.md](PLAN.md) · Caret project **ATR**
-- Research: [research/](research/)
+Atria is a plugin for **Claude Code** and for **Codex** (with ChatGPT using the same package). It runs on your own machine, and every step asks before it changes anything. It never touches your live site or your DNS.
 
-## Engine (packages/engine)
+By [HYPHN Labs](https://hyphnlabs.com) · [atria.hyphnlabs.com](https://atria.hyphnlabs.com) · Apache-2.0
+
+## The steps
+
+| Step | Claude Code | Codex / ChatGPT | What it does |
+|---|---|---|---|
+| Audit | `/atria:audit <site>` | `$atria-audit` | Read-only audit of 5–15 sample pages: what's on the site, what's at risk, a readiness checklist and a migration plan. Then asks whether to stop or carry on. |
+| Readiness | `/atria:readiness <site>` | `$atria-readiness` | Goes through the checklist with you (GitHub, Cloudflare, DNS, WordPress access, forms, popups, consent) and records each answer or parks it for later. |
+| Extract | `/atria:extract <site>` | `$atria-extract` | Extracts content, media, menus, forms and a layout outline of every page, with a playbook per page builder. Runs a sample first and does the whole site only once you approve. |
+| SEO | `/atria:seo <site>` | `$atria-seo` | Freezes the search footprint (titles, descriptions, canonicals, schema, redirects, sitemaps, feeds, 404s), plans the redirects and asks you to preserve or fix each issue. |
+| Look | `/atria:look <site>` | `$atria-look` | Rebuilds the look and feel, either faithful to the current design or refreshed on a cleaner system, and compares each section with the original. |
+| Features | `/atria:features <site>` | `$atria-features` | Contact forms on a Cloudflare Worker with Turnstile, newsletter forms, popups, Pagefind search and analytics behind a consent banner. |
+| Deploy | `/atria:deploy <site>` | `$atria-deploy` | Creates a private GitHub repository and deploys to a Cloudflare staging URL hidden from search. You approve each step. |
+| Verify | `/atria:verify <site>` | `$atria-verify` | Compares staging with the frozen baseline, URL by URL, and gives a score out of 100. You fix or approve every difference. |
+| Launch | `/atria:launch <site>` | `$atria-launch` | A go-live guide written for your site. You follow it; Atria changes nothing. |
+
+In Codex you can also mention `@atria` and say what you want, for example: `@atria audit example.com`.
+
+Reports and working files are written to `.atria/<host>/` in the folder you run it from.
+
+## Requirements
+
+- Node.js 22 or newer (the plugin includes a bundled `atria` CLI that runs on Node).
+- For screenshots in the look and verify steps: `npx playwright install chromium`.
+- For deploy and launch: a GitHub account (`gh` signed in) and a Cloudflare account (`wrangler` signed in).
+- Only audit or migrate sites you own or have permission to work on.
+
+## Install in Claude Code
+
+From the Claude Code plugin directory, once Atria is listed: open `/plugin`, find **Atria**, and install it.
+
+From this repository:
+
+```
+/plugin marketplace add HYPHNLabs/atria
+/plugin install atria@atria-marketplace
+```
+
+Or from a terminal:
+
+```bash
+claude plugin marketplace add HYPHNLabs/atria
+```
+
+```bash
+claude plugin install atria@atria-marketplace
+```
+
+Then start with `/atria:audit example.com`.
+
+To try a local checkout without installing it: `claude --plugin-dir ./plugins/atria`.
+
+## Install in Codex
+
+From the plugin directory in Codex or ChatGPT, once Atria is listed: search for **Atria** and add it.
+
+From this repository:
+
+```bash
+codex plugin marketplace add HYPHNLabs/atria
+```
+
+```bash
+codex plugin add atria@atria-marketplace
+```
+
+From a local checkout, pass its path instead: `codex plugin marketplace add ./atria`.
+
+Then start a new Codex session and type `$atria-audit example.com`, or `@atria audit example.com`.
+
+The skills need a shell and Node on your machine, so use them in Codex (CLI, IDE extension or desktop app). Chat surfaces without a local shell can't run the bundled CLI.
+
+## How it's built
+
+```
+plugins/atria/          Claude Code plugin (source of truth): skills, bundled CLI, manifest
+plugins/atria-codex/    Codex package, generated from plugins/atria. Do not edit by hand
+packages/engine/        The engine behind the CLI (TypeScript)
+packages/template/      The Astro + Cloudflare Worker site template
+scripts/build-codex.mjs Builds plugins/atria-codex
+.claude-plugin/         Claude Code marketplace
+.agents/plugins/        Codex marketplace
+```
+
+Both plugins use the same skill files. `scripts/build-codex.mjs` copies each `plugins/atria/skills/<action>` to `plugins/atria-codex/skills/atria-<action>`, rewrites the few Claude Code-specific parts (`/atria:<action>` becomes `$atria-<action>`, and the plugin path and question tool are replaced) and writes the Codex manifests from the Claude manifest. It fails if any Claude-only text is left, and CI fails if the generated package is out of date.
+
+```bash
+pnpm build:codex     # regenerate plugins/atria-codex after changing plugins/atria
+pnpm check:codex     # fail if plugins/atria-codex is out of date
+pnpm pack:codex      # also write dist/atria-codex-<version>.zip for directory upload
+```
+
+## Working on the engine
 
 ```bash
 pnpm install
-pnpm atria audit <url>        # inventory + complexity + HTML report
-pnpm atria extract <url>      # content, media, menus, forms → manifest
-pnpm atria baseline <url>     # freeze SEO fields + screenshots per URL
+pnpm atria audit <url>                            # inventory, complexity, HTML report
+pnpm atria extract <url>                          # content, media, menus, forms → manifest
+pnpm atria baseline <url>                         # freeze SEO fields and screenshots per URL
+pnpm atria build <url>                            # generate .atria/<host>/site (Astro + Cloudflare Worker)
 pnpm atria verify <url> --candidate <staging-url>
 ```
 
-Workspaces live in `.atria/<host>/` (git-ignored): `manifest.json`, `baseline/`, `content/`, `reports/`.
-Requires Node 22.18+ (runs TypeScript directly) and `npx playwright install chromium` for screenshots.
+The CLI in `plugins/atria/bin` is a bundle of `packages/engine`. Rebuild it with `pnpm --filter @atria/engine bundle`, then run `pnpm build:codex`.
 
-## Full pipeline (pilot: example.com)
+Tests: `pnpm --filter @atria/engine test`.
 
-```bash
-pnpm atria audit example.com
-pnpm atria extract example.com
-pnpm atria baseline example.com          # frozen reference: SEO fields, redirects, screenshots
-pnpm atria build example.com             # generates .atria/example.com/site (Astro + Cloudflare Worker)
-cd .atria/example.com/site && pnpm install && pnpm build && pnpm preview   # wrangler dev on :8787
-pnpm atria verify example.com --candidate http://127.0.0.1:8787
-```
+## Contributing and security
 
-The site template lives in `packages/template`; the builder copies it and writes `src/data/site.json`,
-`src/data/heads.json` (each URL's original `<head>`), `src/content/**.md`, `public/` (robots, `_redirects`,
-legacy uploads at their original paths) and `wrangler.jsonc`.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-Tests: `pnpm --filter @atria/engine test` (unit) and `test:it` (seeded-regression run against the live pilot).
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
