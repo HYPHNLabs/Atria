@@ -33,6 +33,15 @@ export type FetchResult = {
   ms: number;
 };
 
+// The fetch used for every request. The hosted audit service swaps in one
+// that refuses private networks and caps response sizes; the CLI keeps the
+// platform fetch.
+type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
+let fetchImpl: FetchFn = (url, init) => fetch(url, init);
+export const setFetch = (fn: FetchFn | null) => {
+  fetchImpl = fn ?? ((url, init) => fetch(url, init));
+};
+
 let active = 0;
 const queue: (() => void)[] = [];
 let limit = 4;
@@ -71,7 +80,7 @@ export async function get(
       let res: Response | undefined;
       for (let attempt = 0; attempt <= retries; attempt++) {
         try {
-          res = await fetch(current, {
+          res = await fetchImpl(current, {
             redirect: 'manual',
             headers: { 'user-agent': USER_AGENT, accept },
             signal: AbortSignal.timeout(timeoutMs),

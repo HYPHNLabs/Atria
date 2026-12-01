@@ -10,3 +10,5 @@ apps/web/.astro/
 packages/cli/LICENSE
 packages/cli/NOTICE
 packages/cli/*.tgz
+.env
+packages/server/data/

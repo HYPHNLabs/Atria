@@ -8,6 +8,9 @@ The plugin version and the CLI (`@hyphnlabs/atria`) version move independently. 
 
 - Packages for Cursor and Grok Build (`plugins/atria-cursor`), Antigravity (`plugins/atria-antigravity`), Hermes Agent (`plugins/atria-hermes`) and Gemini CLI (`plugins/atria-gemini`), all generated from the Claude Code plugin. See [docs/platforms.md](docs/platforms.md).
 - `scripts/build-plugins.mjs` builds and checks every generated package and replaces `scripts/build-codex.mjs`. The pnpm scripts are now `build:plugins`, `check:plugins` and `pack:plugins`.
+- `packages/server`: the hosted audit service. A remote MCP server (Streamable HTTP, read-only tools `audit_site`, `get_audit` and `readiness_checklist`) and the API for the website's free-audit form, with Turnstile, a one-at-a-time queue, rate limits, an SSRF guard and 30-day report retention. Not deployed yet. See [docs/hosted-service.md](docs/hosted-service.md).
+- `deploy/`: systemd unit, Cloudflare Tunnel config, journald limits, install and update scripts, and step-by-step hosting instructions for the service.
+- Engine: `setFetch` lets the hosted service route every request through its guarded fetch; `src/index.ts` exports what the service uses.
 
 ## Plugin 0.1.2 - 2026-11-30 (CLI unchanged at 0.1.1)
 

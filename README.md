@@ -51,7 +51,7 @@ Reports and working files are written to `.atria/<host>/` in the folder you run 
 
 ## Data and network access
 
-Atria runs on your computer. HYPHNLabs runs no server for it, and Atria sends no telemetry or usage data to HYPHNLabs or anyone else.
+The plugins and the CLI run on your computer. They use no HYPHNLabs server and send no telemetry or usage data to HYPHNLabs or anyone else. (The separate hosted audit below is the only Atria service that runs on a server.)
 
 What it contacts, and when:
 
@@ -62,6 +62,14 @@ What it contacts, and when:
 - Cloudflare, through your own `wrangler` sign-in: only in the deploy and launch steps, to deploy the new site to your account.
 
 What it stores: reports, the site's extracted content, screenshots and your readiness answers, all in `.atria/<site>/` in the folder you run it from. Public pages can include names or email addresses (an author name, a contact address), so these files can too. Nothing leaves your computer except the deploys above, which go to your own GitHub and Cloudflare accounts.
+
+## Hosted audit (remote MCP)
+
+`packages/server` runs the audit, and only the audit, as a public service: a remote MCP server for ChatGPT, Codex and Claude (`https://mcp.atria.hyphnlabs.com/mcp`, once deployed) and the API behind the free-audit form on atria.hyphnlabs.com. Its tools are read-only: `audit_site`, `get_audit` and `readiness_checklist`. Migration steps never run on the server; they stay in the local skills, where you approve each change.
+
+The server receives the address of the site to audit, reads that public site the same way the CLI does (honouring `robots.txt`, a sample of 5 to 15 pages), keeps the result and the HTML report for 30 days, and holds visitor IP addresses in memory only, for rate limiting. It refuses private and internal network addresses, runs one audit at a time and has per-IP and global limits.
+
+Details, the API contract and the OpenAI submission steps: [docs/hosted-service.md](docs/hosted-service.md). Hosting on a small VM behind a Cloudflare Tunnel: [deploy/README.md](deploy/README.md).
 
 ## Install in Claude Code
 
@@ -168,6 +176,8 @@ plugins/atria-gemini/   Gemini CLI extension (generated)
 packages/engine/        The engine behind the CLI (TypeScript)
 packages/cli/           The npm package @hyphnlabs/atria: the engine bundled into one file, plus the template
 packages/template/      The Astro + Cloudflare Worker site template
+packages/server/        The hosted audit service: remote MCP server and website API (audit only)
+deploy/                 Deployment kit for the hosted service (systemd, Cloudflare Tunnel, update script)
 scripts/build-plugins.mjs Builds every generated package (one module per platform in scripts/targets/)
 scripts/version.mjs     Sets or checks the plugin version and the CLI version the skills pin
 scripts/check-plugin.mjs Checks plugins/atria against the plugin directory's file and allowed-tools rules

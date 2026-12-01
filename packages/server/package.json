@@ -1,0 +1,26 @@
+{
+  "name": "@atria/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The hosted Atria audit service: a remote MCP server and a small HTTP API for the website's free-audit form. Audit only; migration steps stay local.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atria/engine": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "undici": "^7.16.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "^7.0.2"
+  },
+  "license": "Apache-2.0"
+}
