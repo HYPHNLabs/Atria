@@ -13,13 +13,27 @@ The skills need a local shell and Node 22+, so they work in desktop and terminal
 | Platform | Package | Run a step | Status |
 |---|---|---|---|
 | Claude Code | `plugins/atria` (source) | `/atria:audit` | Directory submission under review |
-| Codex | `plugins/atria-codex` | `$atria-audit` or `@atria` | Directory submission waiting on identity verification |
+| Codex | `plugins/atria-codex` | `$atria-audit` or `@atria` | Skills-only draft refused; needs the remote MCP server (see below) |
 | Cursor and Grok Build | `plugins/atria-cursor` | `/atria-audit` | Built, not submitted |
 | Antigravity (app and CLI) | `plugins/atria-antigravity` | `/atria-audit` | Built and tested, not submitted |
 | Hermes Agent | `plugins/atria-hermes` | `/atria:audit` | Built and tested, catalog PR drafted, not opened |
 | Gemini CLI | `plugins/atria-gemini` | `/atria:audit` | Built, not listed |
 
 Name check, done before building each package (1 December 2026): nobody else uses "atria" in any of these marketplaces or registries. The closest names are listed under each platform. None is the same product or close enough in name and purpose to cause a refusal.
+
+## OpenAI plugin directory: the "With MCP" route
+
+OpenAI's plugin portal now refuses skills-only submissions ("We are not accepting more skills-only submissions at this time", shown on the Codex draft 0.1.2 on 1 December 2026), so the Codex plugin needs a remote MCP server to be listed. Its own docs also say "Adding an MCP server to an existing skills-only plugin is not currently supported" and "If your plugin uses an MCP server, include it in the initial ZIP" (https://developers.openai.com/plugins/deploy/submission, read 1 December 2026).
+
+The plan:
+
+- `packages/server` provides the MCP server: three read-only tools (`audit_site`, `get_audit`, `readiness_checklist`) over Streamable HTTP with no auth, at `https://mcp.atria.hyphnlabs.com/mcp`. It runs only the audit; the migration stays in the skills.
+- Once it is live, the Codex package gains a root `.mcp.json` pointing at that URL, alongside the existing skills, and goes in as a **new** plugin draft (the skills-only draft cannot take an MCP server).
+- Submission: connect the MCP URL with auth **None**, pass the domain-verification challenge (`/.well-known/openai-apps-challenge`, served by the service), scan tools, and add five positive and three negative test cases.
+
+Requirements found, the exact steps and the test cases: [hosted-service.md](hosted-service.md#openai-plugin-directory-with-mcp). Hosting: [../deploy/README.md](../deploy/README.md). The same MCP URL can later be added as a Claude connector ([hosted-service.md](hosted-service.md#claude-connectors-later)).
+
+**Status:** server built and tested locally; not deployed, not submitted.
 
 ## Cursor and Grok Build
 
