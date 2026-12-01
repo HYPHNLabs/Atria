@@ -142,7 +142,13 @@ Then type `/atria:audit example.com`.
 
 ### Install in Gemini CLI
 
-Gemini CLI's own docs say the Antigravity CLI replaced it; if you still use it, install from a checkout:
+Gemini CLI's own docs say the Antigravity CLI replaced it. If you still use it, install from the latest release:
+
+```bash
+gemini extensions install https://github.com/HYPHNLabs/Atria
+```
+
+Or from a checkout:
 
 ```bash
 gemini extensions install ./plugins/atria-gemini
