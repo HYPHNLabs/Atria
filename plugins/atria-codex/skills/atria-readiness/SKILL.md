@@ -3,7 +3,7 @@ name: atria-readiness
 description: Walk through an Atria audit's readiness checklist with the user (GitHub, Cloudflare, DNS, WordPress access, form destinations, email, spam protection, popups, consent, analytics), recording each answer or parking it for later. Run after $atria-audit.
 ---
 
-<!-- Generated from plugins/atria/skills/readiness/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/readiness/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 

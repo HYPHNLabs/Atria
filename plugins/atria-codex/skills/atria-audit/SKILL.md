@@ -3,7 +3,7 @@ name: atria-audit
 description: Audit a WordPress site for migration to Astro on Cloudflare. Reports what is on the site, what is missing or at risk, what the migration will take, and a readiness checklist, then asks whether to stop or continue. Read-only.
 ---
 
-<!-- Generated from plugins/atria/skills/audit/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/audit/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 

@@ -43,7 +43,7 @@ Requires Node 22+. This plugin contains only skills. Each step runs the Atria CL
 
 To run the skills against a local build of the CLI, see CONTRIBUTING.md in the repository.
 
-The Codex package in `plugins/atria-codex` is generated from this folder. After changing anything here, run `pnpm build:codex` from the repo root.
+The packages for the other platforms (`plugins/atria-*`) are generated from this folder. After changing anything here, run `pnpm build:plugins` from the repo root.
 
 ## Data and network access
 

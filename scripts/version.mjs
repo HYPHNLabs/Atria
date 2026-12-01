@@ -5,13 +5,13 @@
 //                   as `npx -y @hyphnlabs/atria@<version>`, written out in the SKILL.md files, so each of those
 //                   pins must equal this version, and this version must be published on npm before it reaches main.
 //   Plugin version  plugins/atria/.claude-plugin/plugin.json and its entry in .claude-plugin/marketplace.json.
-//                   The Codex manifests are generated from it by scripts/build-codex.mjs. Bump it for any plugin
+//                   The other platforms' manifests are generated from it by scripts/build-plugins.mjs. Bump it for any plugin
 //                   change users should receive, including a new CLI pin. A plugin-only change needs no npm release.
 //
-//   node scripts/version.mjs --check            fail if a copy has drifted (CI, and build-codex --check)
+//   node scripts/version.mjs --check            fail if a copy has drifted (CI, and build-plugins --check)
 //   node scripts/version.mjs --check-published  also fail if the pinned CLI version is not on npm (needs network)
-//   node scripts/version.mjs plugin 0.1.3       set the plugin version, then rebuild the Codex package
-//   node scripts/version.mjs cli 0.2.0          set the CLI version and every skill's pin, then rebuild the Codex package
+//   node scripts/version.mjs plugin 0.1.3       set the plugin version, then rebuild the generated packages
+//   node scripts/version.mjs cli 0.2.0          set the CLI version and every skill's pin, then rebuild the generated packages
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -81,8 +81,8 @@ function setPins(version) {
   }
 }
 
-function rebuildCodex() {
-  execFileSync(process.execPath, [join(ROOT, 'scripts/build-codex.mjs')], { stdio: 'inherit' });
+function rebuildPackages() {
+  execFileSync(process.execPath, [join(ROOT, 'scripts/build-plugins.mjs')], { stdio: 'inherit' });
 }
 
 function check({ published }) {
@@ -122,14 +122,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // Rewrite only the version string so the marketplace file's hand formatting survives.
       const p = join(ROOT, MARKETPLACE);
       writeFileSync(p, readFileSync(p, 'utf8').replace(/("version":\s*")[^"]*(")/, `$1${value}$2`));
-      rebuildCodex();
-      console.log(`Set plugin version ${value} in ${PLUGIN_SOURCE}, ${MARKETPLACE} and the Codex package.`);
+      rebuildPackages();
+      console.log(`Set plugin version ${value} in ${PLUGIN_SOURCE}, ${MARKETPLACE} and rebuilt the generated packages.`);
     } else {
       writeJson(CLI_SOURCE, { ...readJson(CLI_SOURCE), version: value });
       setPins(value);
-      rebuildCodex();
+      rebuildPackages();
       const files = [...new Set(skillPins().map((p) => relative(ROOT, join(ROOT, p.file))))];
-      console.log(`Set CLI version ${value} in ${CLI_SOURCE} and the pin in ${files.length} skill files, and rebuilt the Codex package.`);
+      console.log(`Set CLI version ${value} in ${CLI_SOURCE} and the pin in ${files.length} skill files, and rebuilt the generated packages.`);
       console.log('Bump the plugin version too (node scripts/version.mjs plugin <version>) so users receive the new pin.');
     }
   } else {

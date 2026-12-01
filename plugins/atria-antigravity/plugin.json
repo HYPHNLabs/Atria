@@ -1,0 +1,32 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "atria",
+  "displayName": "Atria",
+  "description": "Audit a WordPress site and migrate it to Astro on Cloudflare, one step at a time. Every step asks first. Runs the open-source Atria CLI from npm.",
+  "version": "0.1.2",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "HYPHNLabs",
+    "url": "https://hyphnlabs.com"
+  },
+  "homepage": "https://atria.hyphnlabs.com",
+  "repository": "https://github.com/HYPHNLabs/Atria",
+  "license": "Apache-2.0",
+  "keywords": [
+    "wordpress",
+    "astro",
+    "cloudflare",
+    "migration",
+    "seo",
+    "redirects",
+    "static-site",
+    "website-migration",
+    "cloudflare-workers",
+    "site-audit"
+  ],
+  "suggestedPrompts": [
+    "/atria-audit example.com",
+    "/atria-seo example.com",
+    "/atria-verify example.com"
+  ]
+}
