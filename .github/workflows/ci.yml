@@ -26,7 +26,7 @@ jobs:
         run: node scripts/build-plugins.mjs --check
       - name: Manifests are valid JSON
         run: |
-          for f in .claude-plugin/marketplace.json plugins/atria/.claude-plugin/plugin.json .agents/plugins/marketplace.json plugins/atria-codex/plugin.json plugins/atria-codex/.codex-plugin/plugin.json .cursor-plugin/marketplace.json plugins/atria-cursor/.cursor-plugin/plugin.json plugins/atria-antigravity/plugin.json plugins/atria-hermes/plugin.json; do
+          for f in .claude-plugin/marketplace.json plugins/atria/.claude-plugin/plugin.json .agents/plugins/marketplace.json plugins/atria-codex/plugin.json plugins/atria-codex/.codex-plugin/plugin.json .cursor-plugin/marketplace.json plugins/atria-cursor/.cursor-plugin/plugin.json plugins/atria-antigravity/plugin.json plugins/atria-hermes/plugin.json plugins/atria-gemini/gemini-extension.json; do
             node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" && echo "ok $f"
           done
       - name: No plugin file over 256 KiB
