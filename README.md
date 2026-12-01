@@ -2,7 +2,7 @@
 
 Atria audits a WordPress site and moves it to Astro on Cloudflare one step at a time. It keeps your pages, URLs and SEO, and checks the new site against the old one URL by URL before anything goes live.
 
-Atria is a plugin for **Claude Code** and **Codex**. It runs on your own machine, and every step asks before it changes anything. It never touches your live site or your DNS.
+Atria is a plugin for **Claude Code** and **Codex**, with packages for **Cursor**, **Grok Build**, **Antigravity**, **Hermes Agent** and **Gemini CLI**. It runs on your own machine, and every step asks before it changes anything. It never touches your live site or your DNS.
 
 - Website: [atria.hyphnlabs.com](https://atria.hyphnlabs.com)
 - By [HYPHNLabs](https://hyphnlabs.com)
@@ -18,9 +18,9 @@ Atria is a plugin for **Claude Code** and **Codex**. It runs on your own machine
 
 ## Quick start
 
-1. Install the plugin in [Claude Code](#install-in-claude-code) or [Codex](#install-in-codex), as described below.
+1. Install the plugin in [Claude Code](#install-in-claude-code) or [Codex](#install-in-codex), or one of the [other platforms](#other-platforms), as described below.
 2. Open a new session in an empty folder.
-3. Run the audit: `/atria:audit example.com` in Claude Code, or `$atria-audit example.com` in Codex.
+3. Run the audit: `/atria:audit example.com` in Claude Code, `$atria-audit example.com` in Codex, or the [command for your platform](#other-platforms).
 4. Open the report at `.atria/<site>/reports/audit.html`, then go on to the next step it suggests.
 
 ## The steps
@@ -37,12 +37,13 @@ Atria is a plugin for **Claude Code** and **Codex**. It runs on your own machine
 | Verify | `/atria:verify <site>` | `$atria-verify` | Compares staging with the frozen baseline, URL by URL, and gives a score out of 100. You fix or approve every difference. |
 | Launch | `/atria:launch <site>` | `$atria-launch` | A go-live guide written for your site. You follow it; Atria changes nothing. |
 
-In Codex you can also mention `@atria` and say what you want, for example: `@atria audit example.com`.
+In Codex you can also mention `@atria` and say what you want, for example: `@atria audit example.com`. Cursor, Grok Build and Antigravity use `/atria-audit` and so on; Hermes Agent and Gemini CLI use the same `/atria:audit` commands as Claude Code.
 
 Reports and working files are written to `.atria/<host>/` in the folder you run it from.
 
 ## Requirements
 
+- An agent that can run commands on your machine (any of the platforms above, in its desktop or terminal app).
 - Node.js 22 or newer, with internet access the first time you run a step. The plugin itself is only skills (Markdown). Each step runs the Atria CLI with `npx -y @hyphnlabs/atria@<version>`, which downloads it from npm the first time ([`@hyphnlabs/atria`](https://www.npmjs.com/package/@hyphnlabs/atria), about 800 kB); later runs use npm's cache. Each step says what it will run and asks before running it.
 - For screenshots in the look and verify steps: a one-time headless browser setup (Playwright and Chromium, about 150 MB). The step prints the exact command and asks before running it.
 - For deploy and launch: a GitHub account (`gh` signed in) and a Cloudflare account (`wrangler` signed in).
@@ -107,11 +108,57 @@ Then start a new Codex session and type `$atria-audit example.com`, or `@atria a
 
 The skills need a shell and Node on your machine, so they're available in Codex only (CLI, IDE extension or desktop app), not in ChatGPT.
 
+## Other platforms
+
+These packages are generated from the Claude Code plugin, so the steps are the same everywhere. Formats, submission status and name checks are in [docs/platforms.md](docs/platforms.md). Each one needs Node 22+ and a shell on your machine.
+
+### Install in Cursor or Grok Build
+
+Cursor and xAI's Grok Build read the same plugin format.
+
+- In the Cursor or Grok Build desktop app: Customize, then Install, then **From GitHub Repository**, and enter `https://github.com/HYPHNLabs/Atria`.
+- In the `grok` terminal app, from a checkout: `grok --plugin-dir ./plugins/atria-cursor`, or copy that folder to `~/.grok/plugins/atria`.
+- From a checkout in Cursor: copy `plugins/atria-cursor` to `~/.cursor/plugins/local/atria` and run **Developer: Reload Window**.
+
+Then type `/atria-audit example.com`.
+
+### Install in Antigravity
+
+One package covers the Antigravity app and the `agy` CLI:
+
+```bash
+agy plugin install https://github.com/HYPHNLabs/Atria/tree/main/plugins/atria-antigravity
+```
+
+From a checkout: `agy plugin install ./plugins/atria-antigravity`. Then type `/atria-audit example.com` in the app or in `agy`.
+
+### Install in Hermes Agent
+
+```bash
+hermes plugins install HYPHNLabs/Atria/plugins/atria-hermes --enable
+```
+
+Then type `/atria:audit example.com`.
+
+### Install in Gemini CLI
+
+Gemini CLI's own docs say the Antigravity CLI replaced it; if you still use it, install from a checkout:
+
+```bash
+gemini extensions install ./plugins/atria-gemini
+```
+
+Then type `/atria:audit example.com`.
+
 ## How it's built
 
 ```
 plugins/atria/          Claude Code plugin (source of truth): skills, manifest, icon. Markdown, JSON and one PNG only
 plugins/atria-codex/    Codex package, generated from plugins/atria. Do not edit by hand
+plugins/atria-cursor/   Cursor and Grok Build package (generated)
+plugins/atria-antigravity/ Antigravity package (generated)
+plugins/atria-hermes/   Hermes Agent package (generated)
+plugins/atria-gemini/   Gemini CLI extension (generated)
 packages/engine/        The engine behind the CLI (TypeScript)
 packages/cli/           The npm package @hyphnlabs/atria: the engine bundled into one file, plus the template
 packages/template/      The Astro + Cloudflare Worker site template
@@ -120,6 +167,7 @@ scripts/version.mjs     Sets or checks the plugin version and the CLI version th
 scripts/check-plugin.mjs Checks plugins/atria against the plugin directory's file and allowed-tools rules
 .claude-plugin/         Claude Code marketplace
 .agents/plugins/        Codex marketplace
+.cursor-plugin/         Cursor and Grok Build marketplace (generated)
 ```
 
 Every package uses the same skill files. `scripts/build-plugins.mjs` copies each `plugins/atria/skills/<action>` into each platform's package, rewrites the few Claude Code-specific parts (for Codex, `/atria:<action>` becomes `$atria-<action>`, and the arguments and question tool are replaced) and writes that platform's manifests from the Claude manifest. It fails if any Claude-only text is left, and CI fails if a generated package is out of date.
@@ -141,7 +189,7 @@ pnpm atria build <url>                            # generate .atria/<host>/site 
 pnpm atria verify <url> --candidate <staging-url>
 ```
 
-The plugins don't contain the CLI. Every skill runs it as `npx -y @hyphnlabs/atria@<version>`, with the version written out in the skill, in both the Claude Code plugin and the Codex package. `pnpm bundle` builds the npm package in `packages/cli/dist/`. To run the skills against a local build, see [CONTRIBUTING.md](CONTRIBUTING.md). Releases are described in [RELEASING.md](RELEASING.md).
+The plugins don't contain the CLI. Every skill runs it as `npx -y @hyphnlabs/atria@<version>`, with the version written out in the skill, in the Claude Code plugin and every generated package. `pnpm bundle` builds the npm package in `packages/cli/dist/`. To run the skills against a local build, see [CONTRIBUTING.md](CONTRIBUTING.md). Releases are described in [RELEASING.md](RELEASING.md).
 
 Tests: `pnpm test`.
 

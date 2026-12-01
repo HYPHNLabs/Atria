@@ -2,6 +2,13 @@
 
 The plugin version and the CLI (`@hyphnlabs/atria`) version move independently. Each entry says which one it is.
 
+## Unreleased (plugin and CLI unchanged)
+
+### Added
+
+- Packages for Cursor and Grok Build (`plugins/atria-cursor`), Antigravity (`plugins/atria-antigravity`), Hermes Agent (`plugins/atria-hermes`) and Gemini CLI (`plugins/atria-gemini`), all generated from the Claude Code plugin. See [docs/platforms.md](docs/platforms.md).
+- `scripts/build-plugins.mjs` builds and checks every generated package and replaces `scripts/build-codex.mjs`. The pnpm scripts are now `build:plugins`, `check:plugins` and `pack:plugins`.
+
 ## Plugin 0.1.2 - 2026-11-30 (CLI unchanged at 0.1.1)
 
 ### Changed
