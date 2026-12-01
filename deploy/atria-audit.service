@@ -1,0 +1,60 @@
+# systemd unit for the hosted Atria audit service.
+# Installed to /etc/systemd/system/atria-audit.service by deploy/install.sh.
+[Unit]
+Description=Atria audit service (remote MCP + website API)
+Documentation=https://github.com/HYPHNLabs/Atria/blob/main/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=atria
+Group=atria
+WorkingDirectory=/opt/atria/packages/server
+EnvironmentFile=/etc/atria/server.env
+ExecStart=/usr/bin/node src/main.ts
+Restart=always
+RestartSec=5
+# Give a running audit time to be marked as interrupted on stop.
+TimeoutStopSec=15
+
+# Data lives in /var/lib/atria (created and owned by systemd).
+StateDirectory=atria
+StateDirectoryMode=0700
+
+# Resource limits: one audit at a time needs little.
+MemoryMax=1536M
+TasksMax=256
+LimitNOFILE=4096
+
+# Hardening. The code can read /opt/atria and write only /var/lib/atria.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Second network wall under the app's own SSRF guard: this process may not
+# talk to private networks or the cloud metadata service (169.254.169.254),
+# whatever the code does. Loopback stays open for the tunnel and DNS.
+IPAddressAllow=localhost
+IPAddressDeny=link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 0.0.0.0/8 fc00::/7
+
+[Install]
+WantedBy=multi-user.target

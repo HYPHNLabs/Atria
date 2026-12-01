@@ -1,0 +1,20 @@
+# Cloudflare Tunnel (cloudflared) config for the Atria audit service.
+# Installed to /etc/cloudflared/config.yml. Replace TUNNEL_ID with the id
+# `cloudflared tunnel create atria` prints (deploy/README.md, step 6).
+#
+# Two hostnames, one local service. Each hostname only forwards its own paths,
+# so the MCP host never serves the form API or reports and the other way round.
+tunnel: TUNNEL_ID
+credentials-file: /etc/cloudflared/TUNNEL_ID.json
+
+ingress:
+  # Remote MCP for ChatGPT/Codex and Claude, plus OpenAI's domain-verification file.
+  - hostname: mcp.atria.hyphnlabs.com
+    path: ^/(mcp|health|robots\.txt|\.well-known/openai-apps-challenge)$
+    service: http://127.0.0.1:8787
+  # Website form API and the HTML reports.
+  - hostname: api.atria.hyphnlabs.com
+    path: ^/(api/audit(/[A-Za-z0-9_-]+)?|r/[A-Za-z0-9_-]+/?|health|robots\.txt)$
+    service: http://127.0.0.1:8787
+  # Everything else.
+  - service: http_status:404
