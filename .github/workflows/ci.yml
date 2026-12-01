@@ -22,8 +22,8 @@ jobs:
         run: node scripts/version.mjs --check-published
       - name: Plugin passes the plugin directory's file and allowed-tools rules
         run: node scripts/check-plugin.mjs
-      - name: Codex package matches the Claude Code plugin
-        run: node scripts/build-codex.mjs --check
+      - name: Every generated platform package matches the Claude Code plugin
+        run: node scripts/build-plugins.mjs --check
       - name: Manifests are valid JSON
         run: |
           for f in .claude-plugin/marketplace.json plugins/atria/.claude-plugin/plugin.json .agents/plugins/marketplace.json plugins/atria-codex/plugin.json plugins/atria-codex/.codex-plugin/plugin.json; do

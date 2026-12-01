@@ -3,7 +3,7 @@ name: atria-seo
 description: Freeze a WordPress site's search footprint before migration (every URL's title, description, canonical, robots, Open Graph, hreflang and structured data; redirects; sitemaps; robots.txt; feeds; 404 behaviour), plan the redirects, and walk the owner through preserve-or-fix decisions on SEO issues. Sample first, whole site with approval. Run after $atria-extract.
 ---
 
-<!-- Generated from plugins/atria/skills/seo/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/seo/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 

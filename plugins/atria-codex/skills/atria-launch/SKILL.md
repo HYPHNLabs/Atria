@@ -3,7 +3,7 @@ name: atria-launch
 description: A step-by-step go-live guide for the owner, written for their site. It covers connecting the GitHub repository to Cloudflare (with the exact field values), secrets, adding the domain, switching DNS, telling Google about the sitemaps, a 30-day watch plan, and how to roll back. Atria changes nothing itself; the owner follows the guide and the assistant answers questions and checks the result. Run after $atria-verify passes.
 ---
 
-<!-- Generated from plugins/atria/skills/launch/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/launch/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 

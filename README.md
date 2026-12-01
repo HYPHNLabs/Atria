@@ -115,19 +115,19 @@ plugins/atria-codex/    Codex package, generated from plugins/atria. Do not edit
 packages/engine/        The engine behind the CLI (TypeScript)
 packages/cli/           The npm package @hyphnlabs/atria: the engine bundled into one file, plus the template
 packages/template/      The Astro + Cloudflare Worker site template
-scripts/build-codex.mjs Builds plugins/atria-codex
+scripts/build-plugins.mjs Builds every generated package (one module per platform in scripts/targets/)
 scripts/version.mjs     Sets or checks the plugin version and the CLI version the skills pin
 scripts/check-plugin.mjs Checks plugins/atria against the plugin directory's file and allowed-tools rules
 .claude-plugin/         Claude Code marketplace
 .agents/plugins/        Codex marketplace
 ```
 
-Both plugins use the same skill files. `scripts/build-codex.mjs` copies each `plugins/atria/skills/<action>` to `plugins/atria-codex/skills/atria-<action>`, rewrites the few Claude Code-specific parts (`/atria:<action>` becomes `$atria-<action>`, and the arguments and question tool are replaced) and writes the Codex manifests from the Claude manifest. It fails if any Claude-only text is left, and CI fails if the generated package is out of date.
+Every package uses the same skill files. `scripts/build-plugins.mjs` copies each `plugins/atria/skills/<action>` into each platform's package, rewrites the few Claude Code-specific parts (for Codex, `/atria:<action>` becomes `$atria-<action>`, and the arguments and question tool are replaced) and writes that platform's manifests from the Claude manifest. It fails if any Claude-only text is left, and CI fails if a generated package is out of date.
 
 ```bash
-pnpm build:codex     # regenerate plugins/atria-codex after changing plugins/atria
-pnpm check:codex     # fail if plugins/atria-codex is out of date
-pnpm pack:codex      # also write dist/atria-codex-<version>.zip for directory upload
+pnpm build:plugins   # regenerate every plugins/atria-* package after changing plugins/atria
+pnpm check:plugins   # fail if any generated package is out of date
+pnpm pack:plugins    # also write upload archives such as dist/atria-codex-<version>.zip
 ```
 
 ## Working on the engine

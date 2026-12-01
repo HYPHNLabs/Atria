@@ -3,7 +3,7 @@ name: atria-extract
 description: Extract a WordPress site's content for migration (pages, posts, custom types, media, menus, forms, brand) with a playbook per page builder (WPBakery, Elementor, Divi/Bricks, block theme, classic theme), plus a layout outline of every page. Starts with a small sample, then the whole site only if the user approves. Run after $atria-audit (and ideally $atria-readiness).
 ---
 
-<!-- Generated from plugins/atria/skills/extract/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/extract/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 

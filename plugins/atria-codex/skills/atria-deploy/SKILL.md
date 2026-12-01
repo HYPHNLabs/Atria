@@ -3,7 +3,7 @@ name: atria-deploy
 description: Put the rebuilt site on a private Cloudflare staging URL, hidden from search engines. Checks everything first (dry-run mode off, secrets kept out of git, GitHub and Cloudflare sign-in, Email Routing, Turnstile), then creates a private GitHub repository and deploys to staging, each only after the owner says yes. Secrets are set by the owner in their own terminal and never shared in chat. Never touches the live site or DNS. Run after $atria-features.
 ---
 
-<!-- Generated from plugins/atria/skills/deploy/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/deploy/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 

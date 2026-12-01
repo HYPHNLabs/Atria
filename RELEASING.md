@@ -4,14 +4,14 @@ Atria ships three things:
 
 - the npm package `@hyphnlabs/atria` (`packages/cli`), which holds the CLI;
 - the Claude Code plugin (`plugins/atria`), whose skills run an exact version of that package with `npx -y @hyphnlabs/atria@<version>`, written out in each SKILL.md;
-- the Codex package (`plugins/atria-codex`), generated from the Claude Code plugin.
+- the packages for other platforms (`plugins/atria-codex` and the other `plugins/atria-*` folders), generated from the Claude Code plugin by `scripts/build-plugins.mjs`.
 
 There are two versions, and they move independently:
 
 - **CLI version:** `packages/cli/package.json`. Every pin in `plugins/atria/skills/**/*.md` must equal it.
-- **Plugin version:** `plugins/atria/.claude-plugin/plugin.json`, its entry in `.claude-plugin/marketplace.json`, and the generated Codex manifests.
+- **Plugin version:** `plugins/atria/.claude-plugin/plugin.json`, its entry in `.claude-plugin/marketplace.json`, and the generated manifests of the other packages.
 
-`node scripts/version.mjs --check` fails if the marketplace entry differs from the plugin manifest, or any skill pin differs from the CLI version. `node scripts/version.mjs --check-published` also fails if that CLI version is not on npm. CI runs both, and `node scripts/build-codex.mjs --check` fails if the Codex copies differ.
+`node scripts/version.mjs --check` fails if the marketplace entry differs from the plugin manifest, or any skill pin differs from the CLI version. `node scripts/version.mjs --check-published` also fails if that CLI version is not on npm. CI runs both, and `node scripts/build-plugins.mjs --check` fails if any generated package differs.
 
 A plugin-only change (skill wording, manifest, icon) needs no npm release: bump the plugin version and merge. A CLI change needs an npm release, then a new pin, then a plugin bump so users receive it.
 
@@ -23,7 +23,7 @@ Users install the plugins from `main`, and the skills download the pinned versio
 node scripts/version.mjs plugin 0.1.3
 ```
 
-This sets the plugin manifest and marketplace entry and regenerates `plugins/atria-codex`. Add a CHANGELOG entry, run the checks from step 2 below, merge, and tag `plugin-v0.1.3` if you want a marker. Resubmit to the plugin directories if they need a new review.
+This sets the plugin manifest and marketplace entry and regenerates every `plugins/atria-*` package. Add a CHANGELOG entry, run the checks from step 2 below, merge, and tag `plugin-v0.1.3` if you want a marker. Resubmit to the plugin directories if they need a new review.
 
 ## One-time setup for the npm organisation owner
 
@@ -46,7 +46,7 @@ The first publish creates the package. After that, in the package settings on np
    node scripts/version.mjs plugin 0.2.0
    ```
 
-   The first writes the version to `packages/cli/package.json` and every skill's `npx` pin; the second sets the plugin manifest and marketplace entry. Both regenerate `plugins/atria-codex`. Add a section to `CHANGELOG.md`. CI's `--check-published` step fails on this branch until step 4 is done; that is expected.
+   The first writes the version to `packages/cli/package.json` and every skill's `npx` pin; the second sets the plugin manifest and marketplace entry. Both regenerate every `plugins/atria-*` package. Add a section to `CHANGELOG.md`. CI's `--check-published` step fails on this branch until step 4 is done; that is expected.
 
 2. **Build and check:**
 
@@ -55,7 +55,7 @@ The first publish creates the package. After that, in the package settings on np
    pnpm bundle
    pnpm test
    pnpm typecheck
-   node scripts/build-codex.mjs --check
+   node scripts/build-plugins.mjs --check
    node scripts/check-plugin.mjs
    claude plugin validate --strict plugins/atria
    ```
@@ -86,13 +86,13 @@ The first publish creates the package. After that, in the package settings on np
    git push origin v0.2.0
    ```
 
-6. **Build the Codex ZIP** for the OpenAI plugin directory and attach it to a GitHub release for the tag:
+6. **Build the upload archives** for directories that take one, and attach them to a GitHub release for the tag:
 
    ```bash
-   pnpm pack:codex
+   pnpm pack:plugins
    ```
 
-   This writes `dist/atria-codex-0.2.0.zip`. Upload it where the directory asks for it. Claude Code users get the new version from the marketplace in this repository; resubmit to the Claude plugin directory if it needs a new review.
+   This writes `dist/atria-codex-0.2.0.zip` (and any other archives listed in [docs/platforms.md](docs/platforms.md)). Upload it where the directory asks for it. Claude Code users get the new version from the marketplace in this repository; resubmit to the Claude plugin directory if it needs a new review.
 
 If a published version is broken, publish a fixed patch version and release it the same way. Avoid `npm unpublish`: installed plugins pinned to the old version would stop working. `npm deprecate @hyphnlabs/atria@<version> "<reason>"` warns without breaking installs.
 

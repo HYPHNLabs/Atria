@@ -3,7 +3,7 @@ name: atria-features
 description: Rebuild a WordPress site's interactive features for Astro on Cloudflare. Covers contact forms (a Cloudflare Worker with Turnstile spam protection, sending email via Email Routing or Resend), newsletter forms (kept posting to Kit, Mailchimp and similar), popups (same triggers and frequency, keeping the provider's script or rebuilding them), static site search (Pagefind, with old ?s= links redirected), and analytics with a cookie consent banner. Settles every open question with the owner and tests it all with a dry run. Run after $atria-look.
 ---
 
-<!-- Generated from plugins/atria/skills/features/SKILL.md by scripts/build-codex.mjs. Do not edit. -->
+<!-- Generated from plugins/atria/skills/features/SKILL.md by scripts/build-plugins.mjs. Do not edit. -->
 
 > **Paths in this skill.** `<skill-dir>` is the folder that holds this SKILL.md. The Atria CLI runs through `npx` at the version pinned in the commands below (needs Node 22+; the first run downloads it from npm). Wherever this skill says to ask the user, ask in chat and wait for the answer before going on.
 
